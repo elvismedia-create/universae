@@ -1,7 +1,7 @@
-// v90.58 - preguntas guardadas y refresco inmediato
+// v90.60 - trazo de Pencil sin desplazamiento
 importScripts('./maquinas-u3-cache-manifest.js');
-const BUILD_TIMESTAMP = '20261019-gm-saved-questions';
-const CACHE_NAME = `universae-v90.58-${BUILD_TIMESTAMP}`;
+const BUILD_TIMESTAMP = '20261019-gm-pen-scroll';
+const CACHE_NAME = `universae-v90.60-${BUILD_TIMESTAMP}`;
 const OFFLINE_CACHE = `universae-offline-v70.0`;
 const PDF_CACHE = 'universae-pdfs-v1';
 

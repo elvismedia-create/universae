@@ -60,26 +60,31 @@
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-label', 'Revisar preguntas del subrayado');
-    modal.innerHTML = `<div class="gm-question-review-body"><div class="gm-head"><h2>Preguntas del subrayado</h2><button type="button" class="btn-outline gm-review-close" aria-label="Cerrar">×</button></div><p class="gm-review-origin">${escape(info.name)} · PDF, página ${page}</p><p class="gm-review-status" role="status">Generando preguntas…</p><div class="gm-review-list"></div><button type="button" class="btn-outline gm-review-skip">No crear ninguna</button></div>`;
+    modal.innerHTML = `<div class="gm-question-review-body"><div class="gm-head"><h2>Preguntas del subrayado</h2><button type="button" class="btn-outline gm-review-close" aria-label="Cerrar">×</button></div><p class="gm-review-origin">${escape(info.name)} · PDF, página ${page}</p><p class="gm-review-status" role="status">Generando preguntas…</p><div class="gm-review-list"></div><button type="button" class="btn-outline gm-review-more" hidden>Generar más preguntas</button><button type="button" class="btn-outline gm-review-skip">No crear ninguna</button></div>`;
     document.body.append(modal);
     modal.querySelector('.gm-review-close').onclick = () => modal.remove();
     modal.querySelector('.gm-review-skip').onclick = () => modal.remove();
     modal.addEventListener('click', event => { if (event.target === modal) modal.remove(); });
     const status = modal.querySelector('.gm-review-status');
-    try {
-      const response = await fetch('/api/preguntas-subrayado', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bid, idx, pagina: page, fragmento: fragment })
+    const list = modal.querySelector('.gm-review-list');
+    const more = modal.querySelector('.gm-review-more');
+    const normalizeText = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').replace(/[^a-z0-9]+/g, ' ').trim();
+    const shown = new Set();
+    const appendQuestions = questions => {
+      const saved = read('mastertest_ia_preguntas').filter(item => item.tema === info.name);
+      const existing = new Set([...info.questions, ...saved].map(item => normalizeText(item.texto)));
+      const fresh = questions.filter(question => {
+        const key = normalizeText(question.texto);
+        if (!key || existing.has(key) || shown.has(key)) return false;
+        shown.add(key);
+        return true;
       });
-      const data = await response.json();
-      if (!response.ok || !data.success || !Array.isArray(data.preguntas)) throw new Error(data.error || 'No se pudieron generar preguntas.');
-      if (!modal.isConnected) return;
-      status.textContent = `Revisa ${data.preguntas.length} pregunta${data.preguntas.length === 1 ? '' : 's'} y sus respuestas correctas. La IA creará las incorrectas después de tu aprobación.`;
-      modal.querySelector('.gm-review-list').innerHTML = data.preguntas.map((q, index) => {
-        return `<article class="gm-review-card" data-question-index="${index}"><h3>${index + 1}. ${escape(q.texto)}</h3><p><strong>Correcta:</strong> ${escape(q.correctaTexto)}</p><div class="gm-review-fields" hidden><label>Pregunta<textarea data-field="texto" maxlength="350">${escape(q.texto)}</textarea></label><label>Respuesta correcta<input data-field="correcta" maxlength="240" value="${escape(q.correctaTexto)}"></label></div><div class="gm-review-wrong" hidden><p>Revisa las tres incorrectas propuestas por la IA:</p>${[0, 1, 2].map(i => `<label>Incorrecta ${i + 1}<input data-field="incorrecta${i}" maxlength="240"></label>`).join('')}</div><div class="gm-actions"><button type="button" class="gm-modify-question">Modificar pregunta y correcta</button><button type="button" class="gm-generate-wrong btn-orange">Aprobar y crear incorrectas</button><button type="button" class="gm-confirm-question btn-orange" hidden>Confirmar y añadir al test</button></div><small class="gm-review-card-status" role="status"></small></article>`;
-      }).join('');
-      modal.querySelectorAll('.gm-review-card').forEach(card => {
-        const q = data.preguntas[Number(card.dataset.questionIndex)];
+      const start = list.children.length;
+      list.insertAdjacentHTML('beforeend', fresh.map((q, index) => {
+        return `<article class="gm-review-card" data-question-index="${start + index}"><h3>${start + index + 1}. ${escape(q.texto)}</h3><p><strong>Correcta:</strong> ${escape(q.correctaTexto)}</p><div class="gm-review-fields" hidden><label>Pregunta<textarea data-field="texto" maxlength="350">${escape(q.texto)}</textarea></label><label>Respuesta correcta<input data-field="correcta" maxlength="240" value="${escape(q.correctaTexto)}"></label></div><div class="gm-review-wrong" hidden><p>Revisa las tres incorrectas propuestas por la IA:</p>${[0, 1, 2].map(i => `<label>Incorrecta ${i + 1}<input data-field="incorrecta${i}" maxlength="240"></label>`).join('')}</div><div class="gm-actions"><button type="button" class="gm-modify-question">Modificar pregunta y correcta</button><button type="button" class="gm-generate-wrong btn-orange">Aprobar y crear incorrectas</button><button type="button" class="gm-confirm-question btn-orange" hidden>Confirmar y añadir al test</button></div><small class="gm-review-card-status" role="status"></small></article>`;
+      }).join(''));
+      Array.from(list.children).slice(start).forEach((card, index) => {
+        const q = fresh[index];
         const message = card.querySelector('.gm-review-card-status');
         const field = name => card.querySelector(`[data-field="${name}"]`).value.trim();
         card.querySelector('.gm-modify-question').onclick = () => {
@@ -130,9 +135,35 @@
           modal.querySelector('.gm-review-skip').textContent = 'Terminar';
         };
       });
-    } catch (error) {
-      if (modal.isConnected) status.textContent = error.message || 'No se pudieron generar preguntas.';
-    }
+      return fresh.length;
+    };
+    const loadMore = async () => {
+      more.disabled = true;
+      status.textContent = 'Buscando más preguntas en este fragmento…';
+      try {
+        const saved = read('mastertest_ia_preguntas').filter(item => item.tema === info.name);
+        const edited = Array.from(list.querySelectorAll('[data-field="texto"]')).map(field => field.value);
+        const excluir = [...new Set([...info.questions, ...saved].map(item => item.texto).concat([...shown], edited).filter(Boolean))];
+        const response = await fetch('/api/preguntas-subrayado', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ bid, idx, pagina: page, fragmento: fragment, excluir })
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success || !Array.isArray(data.preguntas)) throw new Error(data.error || 'No se pudieron generar preguntas.');
+        if (!modal.isConnected) return;
+        const count = appendQuestions(data.preguntas);
+        status.textContent = count
+          ? `Revisa ${count} pregunta${count === 1 ? '' : 's'} nueva${count === 1 ? '' : 's'} y sus respuestas correctas.`
+          : 'No he encontrado más preguntas diferentes en este fragmento. Prueba a ampliar el subrayado.';
+        more.hidden = false;
+      } catch (error) {
+        if (modal.isConnected) status.textContent = error.message || 'No se pudieron generar preguntas.';
+      } finally {
+        if (modal.isConnected) more.disabled = false;
+      }
+    };
+    more.onclick = loadMore;
+    await loadMore();
   }
 
   function materialWithLegacy(bid, idx) {

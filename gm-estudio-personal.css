@@ -26,6 +26,7 @@
 .gm-review-saved { border-color:#16a34a; }
 .gm-review-saved .gm-review-card-status { color:#166534; }
 .gm-review-skip { width:100%; min-height:44px; margin-top:10px; }
+.gm-review-more { width:100%; min-height:44px; margin-top:14px; font-weight:700; }
 .gm-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
 .gm-actions button, .gm-capture button { min-height:44px; padding:8px 12px; border:1px solid var(--border); border-radius:10px; background:var(--card); color:var(--text); font:inherit; font-weight:700; cursor:pointer; }
 .gm-capture button { flex:1 1 130px; }

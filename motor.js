@@ -851,7 +851,7 @@ function verEstadisticas() {
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
       <h1 style="margin:0;">📊 Stats</h1>
       <div style="background:#10b981; color:white; padding:8px 16px; border-radius:20px; font-weight:900; font-size:0.9rem; box-shadow:0 2px 8px rgba(16,185,129,0.3);">
-        v90.58
+        v90.60
       </div>
     </div>
     <div class="stats-grid">
@@ -1803,7 +1803,7 @@ function buscarActualizaciones() {
       }
     });
   } else {
-    alert("✅ Ya estás usando la última versión\n\nUniversae Grado Medio v90.58");
+    alert("✅ Ya estás usando la última versión\n\nUniversae Grado Medio v90.60");
   }
 }
 

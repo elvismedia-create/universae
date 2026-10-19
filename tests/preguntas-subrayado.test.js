@@ -114,3 +114,33 @@ test('al confirmar refresca la tarjeta del tema sin esperar a recargar', () => {
   assert.equal(context.preguntasIAStorage.length, 1);
   assert.deepEqual(calls, [[doc.bid, true]]);
 });
+
+test('una segunda tanda evita preguntas existentes sin eliminar las ya propuestas', async () => {
+  const oldFetch = global.fetch;
+  const oldKey = process.env.Universae;
+  process.env.Universae = 'test-only';
+  let request;
+  global.fetch = async (_, options) => {
+    request = JSON.parse(options.body);
+    return { ok: true, json: async () => ({ content: [{ type: 'text', text: JSON.stringify([
+      { texto: '¿Dónde es máxima la atracción de un imán?', correctaTexto: 'En los extremos' },
+      { texto: '¿Qué ocurre con la atracción en el centro del imán?', correctaTexto: 'Es casi nula' }
+    ]) }] }) };
+  };
+  try {
+    const res = response();
+    await handler({ method: 'POST', body: { bid: doc.bid, idx: doc.idx, pagina: 4,
+      fragmento: fragment, excluir: ['¿Dónde es máxima la atracción de un imán?'] } }, res);
+    assert.equal(res.code, 200);
+    assert.deepEqual(res.body.preguntas.map(question => question.texto), ['¿Qué ocurre con la atracción en el centro del imán?']);
+    assert.deepEqual(request.messages[0].content.includes('preguntasExistentes'), true);
+    const exhausted = response();
+    await handler({ method: 'POST', body: { bid: doc.bid, idx: doc.idx, pagina: 4,
+      fragmento: fragment, excluir: ['¿Dónde es máxima la atracción de un imán?', '¿Qué ocurre con la atracción en el centro del imán?'] } }, exhausted);
+    assert.equal(exhausted.code, 200);
+    assert.deepEqual(exhausted.body.preguntas, []);
+  } finally {
+    global.fetch = oldFetch;
+    if (oldKey === undefined) delete process.env.Universae; else process.env.Universae = oldKey;
+  }
+});

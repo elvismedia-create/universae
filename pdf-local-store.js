@@ -716,6 +716,16 @@
     }, { passive: false });
   }
 
+  function attachPenScrollGuard(pagesContainer, state) {
+    const preventPenScroll = event => {
+      if (state.tool !== 'pen' || event.touches?.length !== 1) return;
+      const isStylus = Array.from(event.changedTouches || []).some(touch => touch.touchType === 'stylus');
+      if (isStylus || state.activePenPointerId !== null) event.preventDefault();
+    };
+    pagesContainer.addEventListener('touchstart', preventPenScroll, { capture: true, passive: false });
+    pagesContainer.addEventListener('touchmove', preventPenScroll, { capture: true, passive: false });
+  }
+
   function attachStylusPan(pagesContainer, state) {
     let pointerId = null;
     let lastPoint = null;
@@ -778,6 +788,7 @@
         annotations[pageNumber] = ensurePage().filter(stroke => stroke !== activeStroke);
       }
       activeStroke = null;
+      if (state.activePenPointerId === pointerId) state.activePenPointerId = null;
       pointerId = null;
     }
 
@@ -786,6 +797,7 @@
       if (event.pointerType === 'touch') return;
       if (state.pinching || pointerId !== null || (event.pointerType === 'touch' && !event.isPrimary)) return;
       pointerId = event.pointerId;
+      if (state.tool === 'pen' && event.pointerType === 'pen') state.activePenPointerId = pointerId;
       event.preventDefault();
       canvas.setPointerCapture(pointerId);
       state.currentPage = pageNumber;
@@ -835,6 +847,7 @@
         annotations[pageNumber] = ensurePage().filter(stroke => stroke !== activeStroke);
       }
       activeStroke = null;
+      if (state.activePenPointerId === pointerId) state.activePenPointerId = null;
       pointerId = null;
       save();
     }
@@ -1065,6 +1078,7 @@
       width: 18,
       zoom: 1,
       pinching: false,
+      activePenPointerId: null,
       currentPage: 1
     };
 
@@ -1118,6 +1132,7 @@
     shell.appendChild(pagesContainer);
     document.body.appendChild(shell);
     attachPinchZoom(pagesContainer, zoomSurface, state, actions);
+    attachPenScrollGuard(pagesContainer, state);
     attachStylusPan(pagesContainer, state);
     attachTextHighlighter(shell, pagesContainer, state, annotations, key);
 
