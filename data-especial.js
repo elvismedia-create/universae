@@ -179,7 +179,7 @@ const LETRAS_TEST_DATA = [
 // --- TEMA 4: MAGNITUDES (PDF 75 COMPLETO) ---
 
 
-const TEMA_4_DATA = [
+const ESPECIAL_TEMA_4_DATA = [
   // --- PREGUNTAS ORIGINALES ---
   { 
     id: 4001, 
@@ -446,7 +446,7 @@ const TEMA_4_DATA = [
 // --- TEMA 5: REGLAMENTO (PDF 76 COMPLETO) ---
 
 
-const TEMA_5_DATA = [
+const ESPECIAL_TEMA_5_DATA = [
   // --- PREGUNTAS ORIGINALES ---
   { id:5001, tema:"Documentación", texto:"¿Para qué sirve la documentación de una instalación eléctrica de enlace?", opciones:["Para justificar el consumo eléctrico.","Para describir y acreditar la correcta ejecución de la instalación.","Para aumentar la potencia contratada.","Para mejorar la estética del edificio."], correctaTexto:"Para describir y acreditar la correcta ejecución de la instalación." },
   { id:5002, tema:"Documentación", texto:"¿Quién es el responsable de elaborar la documentación de la instalación eléctrica?", opciones:["El usuario final.","La empresa suministradora.","El instalador autorizado.","El fabricante del material."], correctaTexto:"El instalador autorizado." },
@@ -628,7 +628,7 @@ const TEMA_5_DATA = [
 // --- TEMA 6: ELECTRIFICACIÓN (PDF MASTERD COMPLETO) ---
 
 
-const TEMA_6_DATA = [
+const ESPECIAL_TEMA_6_DATA = [
   // --- PREGUNTAS ORIGINALES ---
   { id:6001, tema:"Electrificación", texto:"¿Qué se entiende por electrificación de una vivienda?", opciones:["El conjunto de circuitos eléctricos necesarios para el uso normal de la vivienda.","La instalación de un único circuito eléctrico.","La conexión directa a la red de distribución.","La potencia contratada por el usuario."], correctaTexto:"El conjunto de circuitos eléctricos necesarios para el uso normal de la vivienda." },
   { id:6002, tema:"Electrificación", texto:"¿Qué reglamento regula la electrificación de viviendas en España?", opciones:["El Código Técnico de la Edificación.","El Reglamento de Alta Tensión.","El Reglamento Electrotécnico para Baja Tensión (REBT).","Las normas ISO."], correctaTexto:"El Reglamento Electrotécnico para Baja Tensión (REBT)." },
@@ -768,7 +768,7 @@ const TEMA_6_DATA = [
 // --- TEMA 7: INTERIORES (PDF 77 COMPLETO) ---
 
 
-const TEMA_7_DATA = [
+const ESPECIAL_TEMA_7_DATA = [
   // --- PREGUNTAS ORIGINALES ---
   { id:7001, tema:"Representación", texto:"¿Para qué se utiliza la representación gráfica en las instalaciones eléctricas de viviendas?", opciones:["Para mostrar de forma clara la disposición de los elementos eléctricos.","Para calcular la potencia contratada.","Para medir el consumo eléctrico.","Para facturar la energía."], correctaTexto:"Para mostrar de forma clara la disposición de los elementos eléctricos." },
   { id:7002, tema:"Simbología", texto:"¿Qué permite la utilización de símbolos eléctricos normalizados?", opciones:["Interpretar correctamente los planos de la instalación.","Reducir el número de circuitos.","Aumentar la potencia instalada.","Eliminar documentación."], correctaTexto:"Interpretar correctamente los planos de la instalación." },
@@ -1001,7 +1001,7 @@ const TEMA_7_DATA = [
 
 
 
-const TEMA_8_DATA = [
+const ESPECIAL_TEMA_8_DATA = [
   // --- PREGUNTAS ORIGINALES ---
   { id:8001, tema:"Cálculo", texto:"¿Para qué se realizan los cálculos eléctricos en una instalación de viviendas?", opciones:["Para garantizar el correcto funcionamiento y la seguridad de la instalación.","Para aumentar el consumo eléctrico.","Para reducir el número de circuitos.","Para simplificar la documentación."], correctaTexto:"Para garantizar el correcto funcionamiento y la seguridad de la instalación." },
   { id:8002, tema:"Potencia", texto:"¿Qué dato es fundamental conocer para calcular una instalación eléctrica de vivienda?", opciones:["La potencia prevista o demandada.","El color de los conductores.","El tipo de contador.","La tarifa eléctrica."], correctaTexto:"La potencia prevista o demandada." },
@@ -1501,7 +1501,7 @@ const TEMA_8_DATA = [
 
 
 
-const TEMA_9_DATA = [
+const ESPECIAL_TEMA_9_DATA = [
   // --- PREGUNTAS ORIGINALES ---
   { id:9001, tema:"Montaje", texto:"¿Qué se entiende por instalación eléctrica de interior en una vivienda?", opciones:["La instalación comprendida desde el cuadro general hasta los receptores.","La red de distribución pública.","La acometida eléctrica.","La centralización de contadores."], correctaTexto:"La instalación comprendida desde el cuadro general hasta los receptores." },
   { id:9002, tema:"Montaje", texto:"¿Dónde se inicia la instalación eléctrica de interior en una vivienda?", opciones:["En la Caja General de Protección.","En la acometida.","En el cuadro general de mando y protección.","En el contador."], correctaTexto:"En el cuadro general de mando y protección." },
@@ -1717,7 +1717,7 @@ const TEMA_9_DATA = [
 
 
 
-const TEMA_10_DATA = [
+const ESPECIAL_TEMA_10_DATA = [
   // --- PREGUNTAS ORIGINALES ---
   { id:10001, tema:"Diagnóstico", texto:"¿Qué se entiende por diagnóstico de una instalación eléctrica?", opciones:["La identificación de averías y defectos en la instalación.","El montaje de nuevos circuitos.","La ampliación de la instalación.","La documentación de la obra."], correctaTexto:"La identificación de averías y defectos en la instalación." },
   { id:10002, tema:"Diagnóstico", texto:"¿Cuál es el primer paso ante una avería eléctrica en una vivienda?", opciones:["Cortar el suministro eléctrico.","Cambiar los conductores.","Aumentar la potencia.","Sustituir el contador."], correctaTexto:"Cortar el suministro eléctrico." },

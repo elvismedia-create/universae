@@ -406,10 +406,10 @@
         cursor: crosshair;
         pointer-events: none;
       }
-      .pdf-draw-layer[data-tool="pen"] { pointer-events: auto; }
+      .pdf-draw-layer[data-tool="pen"] { pointer-events: auto; touch-action: pan-x pan-y; }
       .pdf-draw-layer[data-tool="eraser"] {
         pointer-events: auto;
-        touch-action: none;
+        touch-action: pan-x pan-y;
         cursor: cell;
       }
       .pdf-text-layer {
@@ -428,7 +428,7 @@
       }
       .pdf-text-layer[data-tool="highlight"] {
         pointer-events: auto;
-        touch-action: pan-y;
+        touch-action: pan-x pan-y;
         user-select: text;
         -webkit-user-select: text;
         cursor: text;
@@ -669,9 +669,12 @@
   function attachPinchZoom(pagesContainer, zoomSurface, state, actions) {
     let startDistance = 0;
     let startZoom = 1;
+    let lastCenter = null;
 
     pagesContainer.addEventListener('touchstart', event => {
       if (event.touches.length !== 2) return;
+      state.pinching = true;
+      lastCenter = getTouchCenter(event.touches[0], event.touches[1]);
       startDistance = distanceBetweenTouches(event.touches[0], event.touches[1]);
       startZoom = state.zoom;
     }, { passive: true });
@@ -679,12 +682,28 @@
     pagesContainer.addEventListener('touchmove', event => {
       if (event.touches.length !== 2 || !startDistance) return;
       event.preventDefault();
+      const center = getTouchCenter(event.touches[0], event.touches[1]);
       const nextDistance = distanceBetweenTouches(event.touches[0], event.touches[1]);
-      actions.setZoom(startZoom * (nextDistance / startDistance), getTouchCenter(event.touches[0], event.touches[1]));
+      actions.setZoom(startZoom * (nextDistance / startDistance), center);
+      if (lastCenter) {
+        pagesContainer.scrollLeft -= center.clientX - lastCenter.clientX;
+        pagesContainer.scrollTop -= center.clientY - lastCenter.clientY;
+      }
+      lastCenter = center;
     }, { passive: false });
 
     pagesContainer.addEventListener('touchend', event => {
-      if (event.touches.length < 2) startDistance = 0;
+      if (event.touches.length < 2) {
+        startDistance = 0;
+        state.pinching = false;
+        lastCenter = null;
+      }
+    }, { passive: true });
+
+    pagesContainer.addEventListener('touchcancel', () => {
+      startDistance = 0;
+      state.pinching = false;
+      lastCenter = null;
     }, { passive: true });
 
     pagesContainer.addEventListener('wheel', event => {
@@ -695,6 +714,32 @@
         clientY: event.clientY
       });
     }, { passive: false });
+  }
+
+  function attachStylusPan(pagesContainer, state) {
+    let pointerId = null;
+    let lastPoint = null;
+    pagesContainer.addEventListener('pointerdown', event => {
+      if (state.tool !== 'pan' || event.pointerType !== 'pen' || pointerId !== null) return;
+      pointerId = event.pointerId;
+      lastPoint = { x: event.clientX, y: event.clientY };
+      pagesContainer.setPointerCapture(pointerId);
+      event.preventDefault();
+    });
+    pagesContainer.addEventListener('pointermove', event => {
+      if (event.pointerId !== pointerId || !lastPoint) return;
+      event.preventDefault();
+      pagesContainer.scrollLeft -= event.clientX - lastPoint.x;
+      pagesContainer.scrollTop -= event.clientY - lastPoint.y;
+      lastPoint = { x: event.clientX, y: event.clientY };
+    });
+    const finish = event => {
+      if (event.pointerId !== pointerId) return;
+      pointerId = null;
+      lastPoint = null;
+    };
+    pagesContainer.addEventListener('pointerup', finish);
+    pagesContainer.addEventListener('pointercancel', finish);
   }
 
   function applyPageZoom(zoomSurface, zoom) {
@@ -722,7 +767,6 @@
 
     let activeStroke = null;
     let pointerId = null;
-    let pointerStart = null;
 
     function ensurePage() {
       if (!annotations[pageNumber]) annotations[pageNumber] = [];
@@ -735,26 +779,18 @@
       }
       activeStroke = null;
       pointerId = null;
-      pointerStart = null;
-    }
-
-    function isVerticalScrollIntent(start, point, canvas) {
-      const dx = Math.abs((point.x - start.x) * canvas.width);
-      const dy = Math.abs((point.y - start.y) * canvas.height);
-      return dy > 14 && dy > dx * 1.25;
     }
 
     canvas.addEventListener('pointerdown', event => {
       if (state.tool !== 'pen' && state.tool !== 'eraser') return;
+      if (event.pointerType === 'touch') return;
+      if (state.pinching || pointerId !== null || (event.pointerType === 'touch' && !event.isPrimary)) return;
       pointerId = event.pointerId;
-      if (state.tool === 'eraser' || event.pointerType !== 'touch') {
-        event.preventDefault();
-        canvas.setPointerCapture(pointerId);
-      }
+      event.preventDefault();
+      canvas.setPointerCapture(pointerId);
       state.currentPage = pageNumber;
 
       const point = getPointerPoint(event, canvas);
-      pointerStart = point;
       if (state.tool === 'eraser') {
         annotations[pageNumber] = erasePointFromStrokes(point, ensurePage(), canvas, state);
         redrawAnnotations(canvas, annotations[pageNumber]);
@@ -772,12 +808,12 @@
 
     canvas.addEventListener('pointermove', event => {
       if (event.pointerId !== pointerId) return;
-      const point = getPointerPoint(event, canvas);
-
-      if (state.tool === 'pen' && event.pointerType === 'touch' && pointerStart && isVerticalScrollIntent(pointerStart, point, canvas)) {
+      if (state.pinching) {
         discardDraftStroke();
+        redrawAnnotations(canvas, annotations[pageNumber] || []);
         return;
       }
+      const point = getPointerPoint(event, canvas);
 
       event.preventDefault();
 
@@ -800,16 +836,39 @@
       }
       activeStroke = null;
       pointerId = null;
-      pointerStart = null;
       save();
     }
 
     canvas.addEventListener('pointerup', finish);
-    canvas.addEventListener('pointercancel', finish);
+    canvas.addEventListener('pointercancel', event => {
+      if (event.pointerId !== pointerId) return;
+      discardDraftStroke();
+      redrawAnnotations(canvas, annotations[pageNumber] || []);
+      save();
+    });
   }
 
   function attachTextHighlighter(shell, pagesContainer, state, annotations, key) {
     let drag = null;
+    const [studyBid, studyIdx] = key.split(':');
+    function offer(page, text) {
+      window.GM_ESTUDIO_PERSONAL?.capture(studyBid, Number(studyIdx), Number(page), text);
+    }
+
+    function textAtRects(canvas, rects) {
+      const layer = canvas.parentElement.querySelector('.pdf-text-layer');
+      if (!layer) return '';
+      const bounds = canvas.getBoundingClientRect();
+      return [...layer.querySelectorAll('span')].filter(span => {
+        const r = span.getBoundingClientRect();
+        return rects.some(rect => {
+          const left = bounds.left + rect.x * bounds.width;
+          const top = bounds.top + rect.y * bounds.height;
+          return Math.min(r.right, left + rect.width * bounds.width) - Math.max(r.left, left) > 2 &&
+            Math.min(r.bottom, top + rect.height * bounds.height) - Math.max(r.top, top) > 2;
+        });
+      }).map(span => span.textContent.trim()).filter(Boolean).join(' ');
+    }
 
     function findTextSpan(layer, x, y) {
       let closest = null;
@@ -874,10 +933,12 @@
       const canvas = drag.canvas;
       if (rects.length) {
         const pageNumber = canvas.dataset.page;
+        const text = textAtRects(canvas, rects);
         if (!annotations[pageNumber]) annotations[pageNumber] = [];
-        annotations[pageNumber].push({ type: 'highlight', color: state.color, rects });
+        annotations[pageNumber].push({ type: 'highlight', color: state.color, rects, text });
         state.currentPage = Number(pageNumber);
         saveAnnotations(key, annotations);
+        if (text) offer(pageNumber, text);
       }
       drag = null;
       redrawAnnotations(canvas, annotations[canvas.dataset.page] || []);
@@ -911,10 +972,12 @@
         if (!rects.length) return;
 
         const pageNumber = canvas.dataset.page;
+        const pageText = textAtRects(canvas, rects);
         if (!annotations[pageNumber]) annotations[pageNumber] = [];
-        annotations[pageNumber].push({ type: 'highlight', color: state.color, rects });
+        annotations[pageNumber].push({ type: 'highlight', color: state.color, rects, text: pageText });
         redrawAnnotations(canvas, annotations[pageNumber]);
         state.currentPage = Number(pageNumber);
+        if (pageText) offer(pageNumber, pageText);
         saved = true;
       });
 
@@ -929,7 +992,8 @@
     });
 
     pagesContainer.addEventListener('pointerdown', event => {
-      if (state.tool !== 'highlight' || !['touch', 'pen'].includes(event.pointerType)) return;
+      if (state.tool !== 'highlight' || state.pinching || !['touch', 'pen'].includes(event.pointerType)) return;
+      if (event.pointerType === 'touch') return;
       if (!event.isPrimary) {
         if (drag) finishDrag({ pointerId: drag.pointerId }, false);
         return;
@@ -951,8 +1015,7 @@
 
     shell.addEventListener('pointermove', event => {
       if (state.tool !== 'highlight' || !drag || event.pointerId !== drag.pointerId) return;
-      if (drag.pointerType === 'touch' && Math.abs(event.clientY - drag.y) > 12 &&
-          Math.abs(event.clientY - drag.y) > Math.abs(event.clientX - drag.x) * 1.25) {
+      if (state.pinching) {
         finishDrag(event, false);
         return;
       }
@@ -1001,6 +1064,7 @@
       color: 'rgba(255,235,59,0.50)',
       width: 18,
       zoom: 1,
+      pinching: false,
       currentPage: 1
     };
 
@@ -1054,12 +1118,14 @@
     shell.appendChild(pagesContainer);
     document.body.appendChild(shell);
     attachPinchZoom(pagesContainer, zoomSurface, state, actions);
+    attachStylusPan(pagesContainer, state);
     attachTextHighlighter(shell, pagesContainer, state, annotations, key);
 
     try {
       const pdfjs = await loadPdfJs();
       const data = await blob.arrayBuffer();
       const pdf = await pdfjs.getDocument({ data }).promise;
+      const targetPage = Math.max(1, Math.min(pdf.numPages, Number(info.page) || 1));
       pagesContainer.innerHTML = '';
       pagesContainer.appendChild(zoomSurface);
 
@@ -1112,6 +1178,10 @@
         wrap.appendChild(textLayer);
         zoomSurface.appendChild(wrap);
 
+        if (pageNumber === targetPage) {
+          pagesContainer.scrollTop += wrap.getBoundingClientRect().top - pagesContainer.getBoundingClientRect().top;
+        }
+
         redrawAnnotations(drawCanvas, annotations[pageNumber] || []);
         attachDrawing(drawCanvas, String(pageNumber), state, annotations, key);
         try {
@@ -1120,6 +1190,24 @@
             container: textLayer,
             viewport
           }).render();
+          if (getBlock(key.split(':')[0])?.trimestre === 'T3') {
+            let recovered = false;
+            const bounds = drawCanvas.getBoundingClientRect();
+            for (const mark of annotations[pageNumber] || []) {
+              if (mark.type !== 'highlight' || mark.text || !Array.isArray(mark.rects)) continue;
+              mark.text = [...textLayer.querySelectorAll('span')].filter(span => {
+                const rect = span.getBoundingClientRect();
+                return mark.rects.some(area => {
+                  const left = bounds.left + area.x * bounds.width;
+                  const top = bounds.top + area.y * bounds.height;
+                  return Math.min(rect.right, left + area.width * bounds.width) - Math.max(rect.left, left) > 2 &&
+                    Math.min(rect.bottom, top + area.height * bounds.height) - Math.max(rect.top, top) > 2;
+                });
+              }).map(span => span.textContent.trim()).filter(Boolean).join(' ');
+              if (mark.text) recovered = true;
+            }
+            if (recovered) saveAnnotations(key, annotations);
+          }
         } catch (error) {
           console.warn('No se pudo activar la selección de texto en esta página:', error);
           textLayer.remove();
@@ -1148,7 +1236,7 @@
     return true;
   }
 
-  async function openProjectPdf(bid, idx, url) {
+  async function openProjectPdf(bid, idx, url, page = 1) {
     const offlineKey = offlinePdfKey(url);
     const urlCandidates = uniqueValues([
       url,
@@ -1186,15 +1274,16 @@
     await openAnnotatedPdfViewer(pdfKey(bid, idx), blob, {
       name: url.split('/').pop() || 'PDF',
       subject: block ? block.titulo_boton : '',
-      topic
+      topic,
+      page
     });
   }
 
-  async function abrirPdfTema(bid, idx) {
+  async function abrirPdfTema(bid, idx, page = 1, options = {}) {
     const fallback = typeof PDF_T3_URLS !== 'undefined' && PDF_T3_URLS[bid] && PDF_T3_URLS[bid][idx];
     if (fallback) {
       try {
-        await openProjectPdf(bid, idx, fallback);
+        await openProjectPdf(bid, idx, fallback, page);
         return;
       } catch (error) {
         console.error('No se pudo abrir el PDF del proyecto:', error);
@@ -1202,7 +1291,7 @@
     }
 
     try {
-      const openedLocal = await openLocalPdf(bid, idx);
+      const openedLocal = !options.projectOnly && await openLocalPdf(bid, idx);
       if (openedLocal) return;
     } catch (error) {
       console.warn('No se pudo abrir el PDF local:', error);

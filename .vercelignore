@@ -1,0 +1,9 @@
+.env*
+.git
+.vercel
+.DS_Store
+PDFs Temario/
+audios-t3/
+tests/
+scripts/
+*.tmp

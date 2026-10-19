@@ -1,6 +1,7 @@
-// v90.24 - Tests oficiales de telecomunicaciones U1-U7
-const BUILD_TIMESTAMP = '20261005-telecom-u1-u7';
-const CACHE_NAME = `universae-v90.24-${BUILD_TIMESTAMP}`;
+// v90.58 - preguntas guardadas y refresco inmediato
+importScripts('./maquinas-u3-cache-manifest.js');
+const BUILD_TIMESTAMP = '20261019-gm-saved-questions';
+const CACHE_NAME = `universae-v90.58-${BUILD_TIMESTAMP}`;
 const OFFLINE_CACHE = `universae-offline-v70.0`;
 const PDF_CACHE = 'universae-pdfs-v1';
 
@@ -10,6 +11,19 @@ const CRITICAL_ASSETS = [
   './index.html',
   './motor.js',
   './pdf-local-store.js',
+  './gm-estudio-personal.js',
+  './gm-estudio-personal.css',
+  './test-visual-maquinas.js',
+  './data-maquinas-u3-catalogo.js',
+  './maquinas-u3-cache-manifest.js',
+  './simbolos-maquinas-u3.css',
+  './repaso-espaciado.js',
+  './plan-diario.js',
+  './plan-diario.css',
+  './taller-gm.js',
+  './taller-gm.css',
+  './tutor.js',
+  './tutor.css',
   './vendor/pdfjs/pdf.mjs',
   './vendor/pdfjs/pdf.worker.mjs',
   './img/icon-180.png',
@@ -118,6 +132,44 @@ const ASSETS_TO_CACHE = [
   './img/t3_simb_contador.jpg',
   './img/t3_simb_interruptor.jpg',
   './img/t3_simb_enchufe.jpg',
+  './assets/simbolos-maquinas-u3/conductor-proteccion.png',
+  './assets/simbolos-maquinas-u3/linea-trifasica.png',
+  './assets/simbolos-maquinas-u3/fusible.png',
+  './assets/simbolos-maquinas-u3/diferencial.png',
+  './assets/simbolos-maquinas-u3/contacto-na.png',
+  './assets/simbolos-maquinas-u3/contacto-nc.png',
+  './assets/simbolos-maquinas-u3/contacto-conmutado.png',
+  './assets/simbolos-maquinas-u3/contacto-temporizado-apertura.png',
+  './assets/simbolos-maquinas-u3/bobina-general.png',
+  './assets/simbolos-maquinas-u3/bobina-temporizada.png',
+  './assets/simbolos-maquinas-u3/transformador-tension.png',
+  './assets/simbolos-maquinas-u3/motor-cc.png',
+  './assets/simbolos-maquinas-u3/motor-trifasico.png',
+  './assets/simbolos-maquinas-u3/motor-rotor-bobinado.png',
+  './assets/simbolos-maquinas-u3/sirena.png',
+  './assets/maquinas-u3-oficial/pregunta-1.png',
+  './assets/maquinas-u3-oficial/pregunta-4.png',
+  './assets/maquinas-u3-oficial/pregunta-5.png',
+  './assets/maquinas-u3-oficial/pregunta-6.png',
+  './assets/maquinas-u3-oficial/pregunta-7.png',
+  './assets/maquinas-u3-oficial/pregunta-9.png',
+  ...self.MAQUINAS_U3_CACHE_ASSETS,
+  './assets/simbolos-maquinas-u4/transformador-tension.png',
+  './assets/simbolos-maquinas-u4/transformador-separado.png',
+  './assets/simbolos-maquinas-u4/transformador-trifasico.png',
+  './assets/simbolos-maquinas-u4/transformador-estrella-triangulo.png',
+  './assets/simbolos-maquinas-u4/autotransformador.png',
+  './assets/simbolos-maquinas-u4/partes-transformador.png',
+  './assets/simbolos-maquinas-u4/nucleo-acorazado.png',
+  './assets/simbolos-maquinas-u4/chapas-acorazado.png',
+  './assets/simbolos-maquinas-u4/transformador-aceite.png',
+  './assets/simbolos-maquinas-u4/autotransformador-foto.png',
+  './assets/simbolos-maquinas-u4/abaco-seccion.png',
+  './assets/simbolos-maquinas-u4/abaco-espiras.png',
+  './assets/simbolos-maquinas-u4/abaco-hilo-secundario.png',
+  './assets/simbolos-maquinas-u4/abaco-hilo-primario.png',
+  './assets/maquinas-u5-oficial/pregunta-8.png',
+  './assets/maquinas-u5-oficial/pregunta-10.png',
 ];
 
 self.addEventListener('install', (e) => {

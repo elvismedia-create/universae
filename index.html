@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Universae Grado Medio</title>
+<link rel="stylesheet" href="tutor.css?v=20261011-gm-tutor-layer">
+<link rel="stylesheet" href="plan-diario.css?v=20261010-gm-2">
+<link rel="stylesheet" href="taller-gm.css?v=20261010-gm-1">
+<link rel="stylesheet" href="gm-estudio-personal.css?v=20261019-gm-saved-questions">
+<link rel="stylesheet" href="simbolos-maquinas-u3.css?v=20261014-gm-u3-completo">
 
 <link rel="manifest" href="manifest.json?v=20260930-ipad-icon">
 <meta name="theme-color" content="#2563eb">
@@ -94,6 +99,38 @@ body{ margin: 0; padding: 20px; background: var(--bg); color: var(--text); font-
   color: #1e293b;
   border-color: #cbd5e1;
 }
+#gm-magnetismo-reminder {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(22, 35, 62, .52);
+}
+.gm-reminder-panel {
+  width: min(440px, 100%);
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-top: 5px solid var(--primary);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 18px 55px rgba(0, 0, 0, .22);
+}
+.gm-reminder-panel h2 { margin: 0 0 12px; font-size: 1.45rem; }
+.gm-reminder-panel p { margin: 0 0 20px; line-height: 1.5; }
+.gm-reminder-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.gm-reminder-actions button { flex: 1 1 120px; min-height: 46px; }
+.gm-reminder-topic { padding: 12px 0; border-top: 1px solid var(--border); }
+.gm-reminder-topic strong { display: block; margin-bottom: 8px; }
+.gm-reminder-topic .gm-reminder-actions button { flex-basis: 155px; }
+@media (max-width: 480px) {
+  .gm-reminder-panel { padding: 20px; }
+  .gm-reminder-actions button:first-child { flex-basis: 100%; }
+}
 .offline-download-row {
   display: flex;
   align-items: center;
@@ -160,24 +197,43 @@ body{ margin: 0; padding: 20px; background: var(--bg); color: var(--text); font-
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
+  min-width: 0;
 }
-.home-header-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.home-header-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .home-header-actions .btn-tool { min-height: 40px; justify-content: center; white-space: nowrap; }
 .home-secondary-actions .btn-tool { min-width: 40px; padding: 6px 9px; }
-@media (max-width: 700px) {
+@media (max-width: 1100px) {
   #pantalla-inicio .home-header { grid-template-columns: 1fr; }
   #pantalla-inicio .header-buttons { align-items: stretch; width: 100%; }
-  .home-primary-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .home-primary-actions .btn-tool { width: 100%; min-width: 0; padding: 8px 5px; font-size: 0.8rem; }
+  .home-primary-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .home-primary-actions .btn-tool { width: 100%; min-width: 0; min-height: 46px; padding: 8px; white-space: normal; text-align: center; line-height: 1.2; }
+  .home-secondary-actions { justify-content: flex-end; }
   .home-secondary-actions .btn-tool { width: 40px; }
+  .home-secondary-actions #btn-turbo { width: auto; }
 }
-@media (max-width: 380px) {
+@media (min-width: 700px) and (max-width: 1100px) {
+  #pantalla-inicio .home-header { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; margin-bottom: 12px; }
+  #pantalla-inicio .header-buttons { display: contents; }
+  .home-brand { grid-column: 1; grid-row: 1; }
+  .home-secondary-actions { grid-column: 2; grid-row: 1; align-self: center; flex-wrap: nowrap; }
+  .home-primary-actions { grid-column: 1 / -1; grid-row: 2; }
+  .offline-download-row { margin-bottom: 12px; }
+}
+@media (max-width: 500px) {
   .home-brand { gap: 10px; }
   .home-brand img { width: 48px; height: 48px; flex-basis: 48px; }
   .home-brand h1 { font-size: 1.45rem; }
   .home-grade { gap: 4px; padding: 6px 8px; }
   .home-grade span:first-child { font-size: 0.66rem; }
   .home-grade span:last-child { font-size: 0.78rem; }
+  .home-primary-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 380px) {
+  .home-brand > div { min-width: 0; }
+  .home-grade { max-width: 100%; flex-wrap: wrap; white-space: normal; }
+  .home-grade span:last-child { white-space: normal; }
+  .home-primary-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-primary-actions .btn-tool:last-child { grid-column: 1 / -1; }
 }
 h1{ margin: 0 0 5px 0; color: var(--primary); font-size: 1.8rem; letter-spacing: -0.5px; }
 .subtitle{ color: var(--text-light); font-size: 1rem; margin: 0; }
@@ -519,6 +575,13 @@ button { -webkit-appearance: none; appearance: none; border: none; cursor: point
   border: 1px solid rgba(15,23,42,0.08);
   padding: 6px;
 }
+img[src^="assets/maquinas-u3-oficial/"] {
+  width: min(70vw, 220px);
+  height: auto;
+  padding: 18px;
+  background: white;
+  object-fit: contain;
+}
 
 /* Hover ELIMINADO v67.24 - mejor sin hover que con bug */
 
@@ -595,6 +658,17 @@ button { -webkit-appearance: none; appearance: none; border: none; cursor: point
 }
 .pregunta-box { background: var(--bg); padding: 25px; border-radius: 16px; margin: 15px 0; font-size: 1.25rem; font-weight: 500; line-height: 1.6; color: var(--text); border-left: 5px solid var(--primary); }
 .badges-container { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.repaso-confianza { margin-top: 24px; padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); }
+.repaso-confianza p { margin: 0 0 14px; font-size: 1.05rem; font-weight: 800; color: var(--text); }
+.repaso-confianza-opciones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.repaso-confianza-opciones button { display: grid; place-items: center; width: 100%; min-height: 82px; padding: 10px; border: 2px solid var(--border); border-radius: 14px; background: var(--card); cursor: pointer; touch-action: manipulation; }
+.repaso-confianza-opciones button span { font-size: 2.4rem; line-height: 1; }
+.repaso-confianza-opciones .confianza-sabia { border-color: #16a34a; background: #f0fdf4; }
+.repaso-confianza-opciones .confianza-duda { border-color: #d97706; background: #fffbeb; }
+.repaso-confianza-opciones .confianza-descarte { border-color: #6366f1; background: #eef2ff; }
+.repaso-confianza-opciones button:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+.repaso-confianza-opciones button:active { transform: scale(.96); }
+.repaso-aviso { margin: 0 0 20px; padding: 14px 16px; border: 1px solid var(--border); border-left: 4px solid #d97706; border-radius: 10px; background: var(--bg); color: var(--text); line-height: 1.45; }
 .badge { padding: 5px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 800; }
 .badge-oficial { background: var(--primary); color: white; }
 .badge-repaso { background: var(--text-light); color: white; }
@@ -956,20 +1030,19 @@ svg, svg * {
         <h1>Universae</h1>
         <div class="home-grade">
           <span>APP</span>
-          <span>GRADO MEDIO</span>
+          <span>GRADO MEDIO · v90.58</span>
         </div>
       </div>
     </div>
     <div class="header-buttons">
       <div class="home-header-actions home-primary-actions">
         <button class="btn-tool" onclick="abrirGestion()">🛠️ Admin</button>
-        <button class="btn-tool" id="btn-importar-pdfs" onclick="abrirImportadorPdfs()">📄 PDFs</button>
         <button class="btn-tool" onclick="verEstadisticas()">📊 Stats</button>
+        <button class="btn-tool" onclick="abrirPlanDiario()">📅 Plan diario</button>
       </div>
       <div class="home-header-actions home-secondary-actions">
         <button class="btn-tool btn-theme" onclick="toggleTheme()" title="Cambiar tema" aria-label="Cambiar tema">🌓</button>
-        <button id="btn-turbo" class="btn-tool btn-theme" onclick="toggleTurbo()" title="Cambiar velocidad" aria-label="Cambiar velocidad">🐢</button>
-        <button class="btn-tool btn-reset" onclick="borrarDatosGlobales()" title="Borrar datos" aria-label="Borrar datos">🗑️</button>
+        <button id="btn-turbo" class="btn-tool btn-theme" onclick="toggleTurbo()" title="Modo lento: 3 repasos «Lo sabía» en días distintos" aria-label="Activar modo rápido de dominadas" aria-pressed="false">🐢 Lento · 3</button>
       </div>
     </div>
   </div>
@@ -1022,6 +1095,12 @@ svg, svg * {
 
 <div id="pantalla-simbolo-master" class="card"></div>
 
+<div id="pantalla-plan-diario" class="card"></div>
+<div id="pantalla-repaso-dia" class="card"></div>
+<div id="pantalla-taller-gm" class="card"></div>
+<div id="pantalla-material-gm" class="card"></div>
+<div id="pantalla-cuaderno-gm" class="card"></div>
+<div id="pantalla-simbolos-maquinas" class="card"></div>
 <div id="pantalla-test" class="card"></div>
 
 <div id="pantalla-resultados" class="card"></div>
@@ -1048,7 +1127,7 @@ svg, svg * {
 
 <!-- DATOS DIVIDIDOS (v67.24-SPLIT) - Reduce carga inicial -->
 <script src="data-temas.js?v=20260414071000"></script>
-<script src="data-especial.js?v=20260414071000"></script>
+<script src="data-especial.js?v=20261010-gm-1"></script>
 <script src="data-fv-u1.js?v=20260414071000"></script>
 <script src="data-fv-u2.js?v=20260414071000"></script>
 <script src="data-fv-u3.js?v=20260414071000"></script>
@@ -1080,7 +1159,7 @@ svg, svg * {
 <script src="data-t3-distribucion-oficial.js?v=20261002-u5-u7-oficial"></script>
 <script src="data-t3-infraestructura-telecom.js?v=20260509000000"></script>
 <script src="data-t3-telecomunicaciones-oficial.js?v=20261005-u1-u7-oficial"></script>
-<script src="data-t3-maquinas-electricas-oficial.js?v=20260908120339"></script>
+<script src="data-t3-maquinas-electricas-oficial.js?v=20261014-gm-u5-lms"></script>
 <script src="data-t3-maquinas-electricas.js?v=20260509000000"></script>
 <script src="data-t3-pdfs.js?v=20260910114000"></script>
 <script src="data-t3-prevencion-riesgos-laborales.js?v=20260510000000"></script>
@@ -1096,13 +1175,20 @@ svg, svg * {
 <script src="data-tema-economia-u1.js?v=20260511170000"></script>
 <script src="data-t3-domotica-estudio.js?v=20260511200000"></script>
 <script src="data-config.js?v=20261005-telecom-name"></script>
-<script src="pdf-local-store.js?v=20261001-eraser-icon"></script>
+<script src="pdf-local-store.js?v=20261014-gm-native-scroll"></script>
 <!-- MÓDULOS EDUCATIVOS -->
 <script src="fotometria.js"></script>
 <script src="caida-tension.js"></script>
 <script src="simbolo-master.js"></script>
 <!-- MOTOR PRINCIPAL -->
-<script src="motor.js?v=20261005-telecom-u1-u7"></script>
+<script src="taller-gm.js?v=20261010-gm-2"></script>
+<script src="repaso-espaciado.js?v=20261010-gm-2"></script>
+<script src="gm-estudio-personal.js?v=20261018-gm-two-step-questions"></script>
+<script src="motor.js?v=20261019-gm-saved-questions"></script>
+<script src="data-maquinas-u3-catalogo.js?v=20261014-gm-u3-completo"></script>
+<script src="test-visual-maquinas.js?v=20261014-gm-u3-completo"></script>
+<script src="plan-diario.js?v=20261010-gm-2"></script>
+<script src="tutor.js?v=20261011-gm-material-1"></script>
 
 <script>
 /* === LOGICA UI INDEX (FRANJA DE 4 + BOTONES A LA DERECHA) === */
@@ -1114,10 +1200,29 @@ const selectorBtn = document.querySelector(".selector-btn");
 const tabsBloques = document.getElementById("tabs-bloques");
 const grid = document.getElementById("grid-asignaturas");
 const selectorTrimestres = document.getElementById("selector-trimestres");
+const STUDY_LOCATION_KEY = "universae_gm_ultima_ubicacion_v1";
+function readStudyLocation() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STUDY_LOCATION_KEY) || "null");
+    const block = CONFIGURACION_CURSO.find(item => item.bloque === saved?.bid);
+    if (!block) return null;
+    const idx = Number.isInteger(saved.idx) && saved.idx >= 0 && saved.idx < block.asignaturas.length ? saved.idx : null;
+    return { trim: block.trimestre, bid: block.bloque, idx };
+  } catch { return null; }
+}
+function rememberStudyLocation(bid, idx) {
+  const block = CONFIGURACION_CURSO.find(item => item.bloque === bid);
+  if (!block) return;
+  const previous = readStudyLocation();
+  const selectedIdx = Number.isInteger(idx) && idx >= 0 && idx < block.asignaturas.length ? idx :
+    previous?.bid === bid ? previous.idx : null;
+  localStorage.setItem(STUDY_LOCATION_KEY, JSON.stringify({ bid, idx: selectedIdx }));
+}
+window.rememberGMStudyLocation = rememberStudyLocation;
 
 // PASO 1: Generar botones de trimestres
 const trimestresUnicos = [...new Set(CONFIGURACION_CURSO.map(b => b.trimestre))];
-let trimestreActual = trimestresUnicos.includes("T3") ? "T3" : trimestresUnicos[0]; // T3 por defecto, fallback a primer trimestre
+let trimestreActual = readStudyLocation()?.trim || (trimestresUnicos.includes("T3") ? "T3" : trimestresUnicos[0]);
 
 trimestresUnicos.forEach(trim => {
   const btnTrim = document.createElement("button");
@@ -1189,10 +1294,11 @@ generarTabsParaTrimestre(trimestreActual);
 
 // LOGICA FILTRADO v67.24
 
-function filtrarBloque(bid) {
-  window.currentBid = bid;
+function filtrarBloque(bid, immediate = false) {
   const bloque = CONFIGURACION_CURSO.find(b => b.bloque === bid);
   if (!bloque) return;
+  window.currentBid = bid;
+  rememberStudyLocation(bid);
 
   // FIX v70.1: Sincronizar tabs activos con contenido mostrado
   // (usa solo los bloques del trimestre actualmente visible, no todo CONFIGURACION_CURSO)
@@ -1204,9 +1310,16 @@ function filtrarBloque(bid) {
       tab.classList.add("active");
     }
   });
+  const activeTab = tabsBloques.querySelector('.tab-btn.active');
+  if (activeTab) {
+    const viewport = tabsBloques.getBoundingClientRect();
+    const item = activeTab.getBoundingClientRect();
+    const left = tabsBloques.scrollLeft + item.left - viewport.left - (viewport.width - item.width) / 2;
+    tabsBloques.scrollLeft = Math.max(0, left);
+  }
 
   // Mostrar skeleton screens mientras carga v67.24
-  grid.innerHTML = `
+  if (!immediate) grid.innerHTML = `
     ${[1, 2, 3].map(() => `
       <div class="skeleton-card">
         <div class="skeleton skeleton-title"></div>
@@ -1220,6 +1333,13 @@ function filtrarBloque(bid) {
   // Cargar contenido real (pequeño delay para que se vea el skeleton)
   setTimeout(() => {
     grid.innerHTML = "";
+
+    if (bloque.trimestre === 'T3') {
+      const cuadernoCard = document.createElement('div');
+      cuadernoCard.className = 'asig-card card-simulacros';
+      cuadernoCard.innerHTML = `<div class="simulacro-header"><div><h3 class="simulacro-title">🧭 Cuaderno de errores</h3><p class="simulacro-subtitle">Confirma por qué fallaste y practica el motivo en T3.</p></div></div><button class="btn-orange" style="width:100%" onclick="abrirCuadernoErroresGM()">Abrir cuaderno</button>`;
+      grid.appendChild(cuadernoCard);
+    }
   
   
 
@@ -1252,6 +1372,7 @@ function filtrarBloque(bid) {
     
     // Verificar si hay preguntas IA generadas para este tema v67.24
     const preguntasIA = preguntasIAStorage ? preguntasIAStorage.filter(p => p.tema === asig.nombre).length : 0;
+    const preguntasSubrayado = preguntasIAStorage ? preguntasIAStorage.filter(p => p.tema === asig.nombre && p.fuentePdf?.fragmento).length : 0;
     const totalConIA = totalPreg + preguntasIA;
     
     // Contar dominadas IA desde estructura separada v67.24
@@ -1289,7 +1410,14 @@ function filtrarBloque(bid) {
       </div>
       <div style="display:flex; flex-direction:column; gap:10px;">
         <button class="btn-orange" onclick="jugar('carrera', ${idx}, '${bid}')">▶ Entrenar</button>
+        ${bid === 'pestana8' && idx === 3 ? `<button class="btn-outline" onclick="abrirSimbolosMaquinasU3()">🔎 Todos los símbolos · aprendizaje progresivo</button>` : ''}
+        ${bid === 'pestana8' && idx === 4 ? `<button class="btn-outline" onclick="abrirSimbolosMaquinasU4()">⚡ Símbolos y esquemas · fácil a difícil</button>` : ''}
+        ${idx === 1 && window.TALLER_GM_CASOS?.some(c => c.bid === bid) ? `<button class="btn-outline" onclick="abrirTallerGM('${bid}')">Taller práctico</button>` : ''}
         ${typeof getPdfButtonHtml === 'function' ? getPdfButtonHtml(bid, idx) : ''}
+        ${contarRepasosTema(asig, datosAsig) ? `<button class="btn-outline" onclick="jugar('repaso_espaciado', ${idx}, '${bid}')">Repasar hoy (${contarRepasosTema(asig, datosAsig)})</button>` : ''}
+        ${PDF_T3_URLS[bid]?.[idx] ? `<button class="btn-outline" onclick="abrirTutorTema('${bid}', ${idx})">Tutor de apuntes</button>` : ''}
+        ${bloque.trimestre === 'T3' && PDF_T3_URLS[bid]?.[idx] ? `<button class="btn-outline" onclick="abrirMaterialGM('${bid}', ${idx})">📒 Mis anotaciones y tarjetas</button>` : ''}
+        ${preguntasSubrayado ? `<button class="btn-outline gm-highlight-questions">Ver preguntas del subrayado (${preguntasSubrayado})</button>` : ''}
         ${mostrarBotonIA ? `
           <button class="btn-outline btn-ia-${idx}" style="background:linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); color:white; border:none; font-weight:600;">
             🤖 + 10 IA
@@ -1297,6 +1425,9 @@ function filtrarBloque(bid) {
         ` : ''}
       </div>
     `;
+    card.dataset.studyIdx = String(idx);
+    card.addEventListener('click', () => rememberStudyLocation(bid, idx), true);
+    card.querySelector('.gm-highlight-questions')?.addEventListener('click', () => verEstadisticasIA(asig.nombre, true));
     grid.appendChild(card);
     
     // DEBUG v67.24: Logging extremo
@@ -1660,6 +1791,20 @@ function filtrarBloque(bid) {
     </div>
   `;
 
+  if (bloque.trimestre === "T3") {
+    const pendientesT3 = listarRepasosDelDia().reduce((total, item) => total + item.count, 0);
+    stripContainer.insertAdjacentHTML('afterbegin', `
+      <div class="strip-card" style="border-left:5px solid #0f766e;">
+        <div><div class="strip-header" style="color:#0f766e">🔁 Repaso de hoy</div><div class="strip-meta">${pendientesT3 ? `${pendientesT3} preguntas pendientes · T3` : 'Sin preguntas pendientes · T3'}</div></div>
+        <button class="btn-pill-right" style="background:#0f766e" onclick="abrirRepasosDelDia()">Ver repasos</button>
+      </div>
+      <div class="strip-card" style="border-left:5px solid #0891b2;">
+        <div><div class="strip-header" style="color:#0891b2">🛠️ Taller práctico</div><div class="strip-meta">Ejemplo, pistas y práctica independiente · T3</div></div>
+        <button class="btn-pill-right bg-cyan" onclick="abrirTallerGM(window.currentBid || 'pestana5b')">Practicar</button>
+      </div>
+    `);
+  }
+
   // TARJETA EXTRA: FAVORITOS (SE AÑADE DINÁMICAMENTE)
   const favs = JSON.parse(localStorage.getItem("mastertest_favs")) || [];
   const numFavs = favs.length;
@@ -1693,7 +1838,7 @@ function filtrarBloque(bid) {
 
   grid.appendChild(stripContainer);
   
-  }, 150); // Delay para mostrar skeleton screen v67.24
+  }, immediate ? 0 : 150); // Delay para mostrar skeleton screen v67.24
 }
 
 // Inicialización con restauración de contexto
@@ -1725,29 +1870,67 @@ function filtrarBloque(bid) {
 })();
 
 setTimeout(() => {
-  // Intentar restaurar contexto guardado
-  const savedContext = localStorage.getItem("mastertest_lastcontext");
-  
-  if (savedContext) {
-    try {
-      const ctx = JSON.parse(savedContext);
-      // Restaurar el bloque donde estaba
-      if (ctx.bid) {
-        filtrarBloque(ctx.bid, null);
-      }
-      // Limpiar el contexto guardado
-      localStorage.removeItem("mastertest_lastcontext");
-    } catch (e) {
-      // Si falla, ir al primer bloque del trimestre actual (T3 por defecto)
-      const first = CONFIGURACION_CURSO.find(b => b.trimestre === trimestreActual) || CONFIGURACION_CURSO[0];
-      if(first) filtrarBloque(first.bloque, null);
+  const saved = readStudyLocation();
+  const first = CONFIGURACION_CURSO.find(b => b.trimestre === trimestreActual) || CONFIGURACION_CURSO[0];
+  const block = saved ? CONFIGURACION_CURSO.find(b => b.bloque === saved.bid) : first;
+  if (block) {
+    filtrarBloque(block.bloque);
+    if (saved?.idx !== null && saved?.idx !== undefined) {
+      setTimeout(() => grid.querySelector(`[data-study-idx="${saved.idx}"]`)?.scrollIntoView({ block: 'center' }), 220);
     }
-  } else {
-    // Si no hay contexto guardado, ir al primer bloque del trimestre actual (T3 por defecto)
-    const first = CONFIGURACION_CURSO.find(b => b.trimestre === trimestreActual) || CONFIGURACION_CURSO[0];
-    if(first) filtrarBloque(first.bloque, null);
   }
 }, 50);
+
+// Un solo aviso local para los temas pendientes; U2 y U4 conservan marcas independientes.
+const MAQUINAS_REMINDER_SEEN = 'universae_gm_maquinas_u2_u4_aviso_sesion_v1';
+const MAQUINAS_REMINDERS = [
+  { idx: 2, title: '🧲 Repasar la Unidad 2: Nociones de magnetismo', doneKey: 'universae_gm_magnetismo_u2_repasado_v1', doneText: 'Ya la repasé' },
+  { idx: 4, title: '⚡ Estudiar la Unidad 4: Construcción de transformadores', doneKey: 'universae_gm_maquinas_u4_estudiado_v1', doneText: 'Ya la estudié' }
+];
+function mostrarRecordatorioMaquinas() {
+  if (sessionStorage.getItem(MAQUINAS_REMINDER_SEEN) === '1' ||
+      !document.getElementById('pantalla-inicio').classList.contains('active') ||
+      document.getElementById('gm-magnetismo-reminder') ||
+      MAQUINAS_REMINDERS.every(item => localStorage.getItem(item.doneKey) === '1')) return;
+  sessionStorage.setItem(MAQUINAS_REMINDER_SEEN, '1');
+  const overlay = document.createElement('div');
+  overlay.id = 'gm-magnetismo-reminder';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-labelledby', 'gm-reminder-title');
+  function renderReminder() {
+    const pending = MAQUINAS_REMINDERS.filter(item => localStorage.getItem(item.doneKey) !== '1');
+    if (!pending.length) { overlay.remove(); return; }
+    overlay.innerHTML = `<div class="gm-reminder-panel">
+      <h2 id="gm-reminder-title">📚 Temas pendientes · Máquinas Eléctricas</h2>
+      <p>Elige el tema que vas a estudiar. Seguirá pendiente hasta que lo marques como estudiado.</p>
+      ${pending.map(item => `<div class="gm-reminder-topic"><strong>${item.title}</strong><div class="gm-reminder-actions"><button type="button" class="btn-orange" data-reminder-open="${item.idx}">Ir a la Unidad ${item.idx}</button><button type="button" class="btn-outline" data-reminder-done="${item.idx}">${item.doneText}</button></div></div>`).join('')}
+      <div class="gm-reminder-actions"><button type="button" class="btn-outline" id="gm-reminder-later">Más tarde</button></div>
+    </div>`;
+    overlay.querySelectorAll('[data-reminder-open]').forEach(button => button.addEventListener('click', () => {
+      const idx = Number(button.dataset.reminderOpen);
+      overlay.remove();
+      const t3Button = [...document.querySelectorAll('.btn-trimestre')].find(item => item.textContent.trim() === 'T3');
+      if (t3Button) t3Button.click();
+      filtrarBloque('pestana8');
+      rememberStudyLocation('pestana8', idx);
+      setTimeout(() => grid.querySelector(`[data-study-idx="${idx}"]`)?.scrollIntoView({ block: 'center' }), 180);
+    }));
+    overlay.querySelectorAll('[data-reminder-done]').forEach(button => button.addEventListener('click', () => {
+      const item = MAQUINAS_REMINDERS.find(entry => entry.idx === Number(button.dataset.reminderDone));
+      localStorage.setItem(item.doneKey, '1');
+      renderReminder();
+    }));
+    overlay.querySelector('#gm-reminder-later').addEventListener('click', () => overlay.remove());
+    overlay.querySelector('[data-reminder-open]')?.focus();
+  }
+  overlay.addEventListener('keydown', event => {
+    if (event.key === 'Escape') overlay.remove();
+  });
+  document.body.appendChild(overlay);
+  renderReminder();
+}
+setTimeout(mostrarRecordatorioMaquinas, 800);
 
 // DEBUG v67.24: Test de verificación
 setTimeout(() => {
@@ -1981,6 +2164,8 @@ function terminarAcademiaForzado() {
     const sinContestar = respUsuario === undefined;
     const claseBloque = acerto ? "academia-res-ok" : "academia-res-fail";
 
+    const errorTopic = !acerto && !sinContestar ? window.GM_ESTUDIO_PERSONAL?.locateQuestion(p) : null;
+    if (errorTopic) window.GM_ESTUDIO_PERSONAL.recordError(p, p.opciones[respUsuario], errorTopic.bid, errorTopic.idx);
     resultadosHTML += `
       <div class="academia-resultado-bloque ${claseBloque}">
         <div class="academia-res-cabecera">
@@ -2005,6 +2190,7 @@ function terminarAcademiaForzado() {
           }).join('')}
         </div>
         <div class="academia-res-correcta-box">La respuesta correcta es: <strong>${correctaTexto}</strong></div>
+        ${errorTopic ? window.GM_ESTUDIO_PERSONAL.causePicker(p.id, errorTopic.bid, errorTopic.idx) : ''}
       </div>
     `;
   });
@@ -2062,6 +2248,7 @@ function terminarAcademiaForzado() {
       <button class="academia-btn-terminar" onclick="volverAlMenu()">🏠 Volver al menú</button>
     </div>
   `;
+  window.GM_ESTUDIO_PERSONAL?.bindCauses(pantalla);
   window.scrollTo(0, 0);
 }
 

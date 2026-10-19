@@ -125,8 +125,8 @@ const CONFIGURACION_CURSO = [
     titulo_boton: "4. Máquinas Eléctricas",
     asignaturas: [
       { nombre: "⭐ SIMULACRO: Máquinas Eléctricas (40 preguntas)", data: EXAMEN_SEMESTRAL_MAQUINAS_DATA },
-      { nombre: "U1: Introducción al taller de máquinas eléctricas", data: soloOficiales(TEMA_MAQUINAS_U1_DATA) },
-      { nombre: "U2: Nociones de magnetismo", data: soloOficiales(TEMA_MAQUINAS_U2_DATA) },
+      { nombre: "U1: Introducción al taller de máquinas eléctricas", data: TEMA_MAQUINAS_U1_DATA },
+      { nombre: "U2: Nociones de magnetismo", data: TEMA_MAQUINAS_U2_DATA },
       { nombre: "U3: Interpretación de documentación técnica en máquinas eléctricas", data: soloOficiales(TEMA_MAQUINAS_U3_DATA) },
       { nombre: "U4: Construcción de transformadores eléctricos de pequeña potencia", data: soloOficiales(TEMA_MAQUINAS_U4_DATA) },
       { nombre: "U5: Ensayos de transformadores eléctricos", data: soloOficiales(TEMA_MAQUINAS_U5_DATA) },

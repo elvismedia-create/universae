@@ -8,6 +8,8 @@ let indice = 0;
 let modoActual = "";
 let asignaturaActualObj = null;
 let lastContext = null;
+let confianzaUsuario = [];
+const esModoEstudio = () => ['carrera', 'repaso_espaciado', 'plan_fallos', 'plan_nuevo', 'practica_error'].includes(modoActual);
 
 // VARIABLES DE GAMIFICACIÓN
 let rachaActual = 0;
@@ -176,6 +178,7 @@ setTimeout(() => actualizarBotonTurbo(), 100);
         const idsReales = new Set();
         if (typeof CONFIGURACION_CURSO !== 'undefined') {
             CONFIGURACION_CURSO.forEach(b => b.asignaturas.forEach(a => a.data.forEach(p => idsReales.add(p.id))));
+            try { (JSON.parse(localStorage.getItem('mastertest_ia_preguntas')) || []).forEach(p => idsReales.add(p.id)); } catch (_) {}
             for (const asigName in db) {
                 if (db[asigName] && Array.isArray(db[asigName].dom)) {
                     const longAntes = db[asigName].dom.length;
@@ -201,16 +204,67 @@ function toggleTurbo() {
 function actualizarBotonTurbo() {
     const btn = document.getElementById("btn-turbo");
     if (btn) {
+        btn.setAttribute("aria-pressed", String(modoTurbo));
+        btn.setAttribute("aria-label", modoTurbo ? "Desactivar modo rápido de dominadas" : "Activar modo rápido de dominadas");
+        btn.title = modoTurbo ? "Modo rápido: 1 acierto «Lo sabía»" : "Modo lento: 3 repasos «Lo sabía» en días distintos";
         if (modoTurbo) {
-            btn.innerText = "🚀"; 
+            btn.innerText = "🚀 Rápido · 1";
             btn.style.borderColor = "var(--orange)";
             btn.style.background = "#fff7ed";
         } else {
-            btn.innerText = "🐢"; 
+            btn.innerText = "🐢 Lento · 3";
             btn.style.borderColor = "var(--border)";
             btn.style.background = "var(--bg)";
         }
     }
+}
+
+function preguntasDelTema(asig) {
+  let generadas = [];
+  try { generadas = JSON.parse(localStorage.getItem('mastertest_ia_preguntas')) || []; } catch (_) { /* Sin preguntas IA. */ }
+  return [...asig.data, ...generadas.filter(p => p.tema === asig.nombre && p.id != null)];
+}
+
+function contarRepasosTema(asig, estado) {
+  if (!estado) return 0;
+  return RepasoEspaciado.dueQuestions(estado, preguntasDelTema(asig)).length;
+}
+
+function listarRepasosDelDia() {
+  const db = loadDatabase();
+  const pendientes = [];
+  for (const bloque of CONFIGURACION_CURSO) {
+    if (bloque.trimestre !== 'T3' || bloque.bloque.startsWith('estudio_')) continue;
+    bloque.asignaturas.forEach((asig, idx) => {
+      if (asig.nombre.startsWith('⭐')) return;
+      const count = contarRepasosTema(asig, db[asig.nombre]);
+      if (count) pendientes.push({ bid: bloque.bloque, idx, asignatura: bloque.titulo_boton, tema: asig.nombre, count });
+    });
+  }
+  return pendientes;
+}
+
+function abrirRepasosDelDia() {
+  const host = document.getElementById('pantalla-repaso-dia');
+  const pendientes = listarRepasosDelDia();
+  const total = pendientes.reduce((sum, item) => sum + item.count, 0);
+  const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  host.innerHTML = `<div class="plan-head"><div><h1>Repaso de hoy · Trimestre 3</h1><p>${total} pregunta${total === 1 ? '' : 's'} pendiente${total === 1 ? '' : 's'}</p></div><button type="button" id="repaso-dia-back">Volver</button></div>
+    ${pendientes.length ? `<ol class="plan-list">${pendientes.map((item, index) => `<li class="plan-task"><span class="plan-check" aria-hidden="true">${index + 1}</span><div class="plan-task-body"><strong>${escape(item.asignatura)}</strong><span>${escape(item.tema)}</span><small>${item.count} pregunta${item.count === 1 ? '' : 's'} para repasar</small></div><button type="button" data-repaso="${index}">Repasar</button></li>`).join('')}</ol>` : '<p class="repaso-dia-empty">No tienes preguntas pendientes hoy en el trimestre 3. Cuando completes temas, aquí aparecerán las que toque repasar.</p>'}`;
+  host.querySelector('#repaso-dia-back').addEventListener('click', () => mostrarPantalla('pantalla-inicio'));
+  host.querySelectorAll('[data-repaso]').forEach(button => button.addEventListener('click', () => {
+    const item = pendientes[Number(button.dataset.repaso)];
+    jugar('repaso_espaciado', item.idx, item.bid);
+  }));
+  mostrarPantalla('pantalla-repaso-dia');
+}
+
+function abrirRepasoPendiente(bid) {
+  const bloque = CONFIGURACION_CURSO.find(b => b.bloque === bid);
+  if (!bloque) return;
+  const idx = bloque.asignaturas.findIndex(asig => contarRepasosTema(asig, loadDatabase()[asig.nombre]) > 0);
+  if (idx >= 0) jugar('repaso_espaciado', idx, bid);
+  else showToast('info', 'Repasos al día', 'No hay preguntas pendientes en esta asignatura.');
 }
 
 /* --- SISTEMA DE AUDIO --- */
@@ -258,6 +312,7 @@ function detenerReloj() { if (intervaloReloj) clearInterval(intervaloReloj); int
 function jugar(modo, idx, bid, limit) {
   if (modo === 'global' && typeof idx === 'number') limit = idx;
   lastContext = { modo, idx, bid, limit };
+  window.rememberGMStudyLocation?.(bid, idx);
   modoActual = modo; 
   indice = 0; 
   
@@ -270,7 +325,7 @@ function jugar(modo, idx, bid, limit) {
       recordActual = parseInt(localStorage.getItem("mastertest_record_normal")) || 0;
   }
 
-  preguntasJuego = []; respuestasUsuario = []; asignaturaActualObj = null;
+  preguntasJuego = []; respuestasUsuario = []; confianzaUsuario = []; asignaturaActualObj = null;
 
   if (modo === "letras_identificacion") {
     if (typeof LETRAS_TEST_DATA !== 'undefined') preguntasJuego = shuffle([...LETRAS_TEST_DATA]).slice(0, 10);
@@ -287,23 +342,22 @@ function jugar(modo, idx, bid, limit) {
     else { alert("⚠️ Faltan datos de REBT."); return; }
     detenerReloj();
   }
-  else if (modo === "carrera") {
+  else if (['carrera', 'repaso_espaciado', 'plan_fallos', 'plan_nuevo', 'practica_error'].includes(modo)) {
     const bloque = CONFIGURACION_CURSO.find(b => b.bloque === bid);
     if (!bloque) return;
     const asig = bloque.asignaturas[idx];
+    if (!asig) return;
     asignaturaActualObj = asig;
-    const db = loadDatabase(); // ✅ Con validación
-    const failsGlobal = loadFailures(); // ✅ Con validación
-    
+    const db = loadDatabase();
+    const failsGlobal = loadFailures();
+    const todas = preguntasDelTema(asig);
+    const porId = new Map(todas.map(p => [p.id, p]));
     if (!db[asig.nombre]) db[asig.nombre] = { active: [], master_index: 0, stats: {}, dom: [] };
     const estado = db[asig.nombre];
     const telecomOfficialKey = bid === 'pestana7' && idx >= 1 && idx <= 7 ? `oficial_u${idx}_telecom_20261005` : null;
-    const firstOfficialRun = (telecomOfficialKey && !estado[telecomOfficialKey]) || (bid === 'pestana6' && (
-      (idx === 4 && !estado.oficial_u4_20261001) ||
-      (idx === 5 && !estado.oficial_u5_20261002) ||
-      (idx === 6 && !estado.oficial_u6_20261002) ||
-      (idx === 7 && !estado.oficial_u7_20261002)
-    ));
+    const firstOfficialRun = modo === 'carrera' && ((telecomOfficialKey && !estado[telecomOfficialKey]) || (bid === 'pestana6' && (
+      (idx === 4 && !estado.oficial_u4_20261001) || (idx === 5 && !estado.oficial_u5_20261002) ||
+      (idx === 6 && !estado.oficial_u6_20261002) || (idx === 7 && !estado.oficial_u7_20261002))));
     if (firstOfficialRun) {
       estado.master_index = 0;
       if (bid === 'pestana6') {
@@ -314,69 +368,46 @@ function jugar(modo, idx, bid, limit) {
       }
       if (telecomOfficialKey) estado[telecomOfficialKey] = true;
     }
-
-    estado.active = estado.active.filter(id => asig.data.some(p => p.id === id));
-    estado.dom = estado.dom.filter(id => asig.data.some(p => p.id === id));
+    if (!estado.stats || typeof estado.stats !== 'object') estado.stats = {};
+    estado.active = estado.active.filter(id => porId.has(id));
+    estado.dom = estado.dom.filter(id => porId.has(id));
+    RepasoEspaciado.ensureState(estado);
+    const idsBase = new Set(asig.data.map(p => p.id));
+    estado.dom = estado.dom.filter(id => idsBase.has(id));
     estado.active = estado.active.filter(id => !estado.dom.includes(id) && !failsGlobal.includes(id));
-
-    let seleccion = [];
-    const fallosAsig = firstOfficialRun ? [] : failsGlobal.filter(id => asig.data.some(p => p.id === id));
-    seleccion.push(...fallosAsig.slice(0, 4));
-    
-    let intentos = 0;
-    while(seleccion.length < 10 && estado.master_index < asig.data.length && intentos < asig.data.length + 5) {
-        const nextId = asig.data[estado.master_index].id;
-        if(!estado.dom.includes(nextId) && !failsGlobal.includes(nextId) && !estado.active.includes(nextId)) {
-            if (!seleccion.includes(nextId)) { seleccion.push(nextId); estado.active.push(nextId); }
-        }
-        estado.master_index++; intentos++;
-    }
-    
-    if(seleccion.length < 10) {
-        const huecos = 10 - seleccion.length;
-        let disponibles = asig.data.map(p=>p.id).filter(id => !seleccion.includes(id) && !estado.dom.includes(id));
-        if (disponibles.length < huecos) {
-             const dominadas = estado.dom.filter(id => !seleccion.includes(id));
-             disponibles = disponibles.concat(dominadas);
-        }
-        const extra = shuffle(disponibles).slice(0, huecos);
-        seleccion.push(...extra);
-    }
-    const mixIds = [...new Set(seleccion)];
-    saveDatabase(db); // ✅ Con validación
-    preguntasJuego = mixIds.map(id => asig.data.find(p => p.id === id)).filter(Boolean);
-    
-    // v67.24: PRIORIDAD 50/50 PARA PREGUNTAS IA
-    const preguntasIAStorage = JSON.parse(localStorage.getItem("mastertest_ia_preguntas")) || [];
-    const preguntasIATema = preguntasIAStorage.filter(p => p.tema === asig.nombre);
-    
-    if (preguntasIATema.length > 0 && !firstOfficialRun) {
-      console.log(`🤖 Preguntas IA disponibles para ${asig.nombre}: ${preguntasIATema.length}`);
-      
-      // Separar preguntas normales e IA
-      const preguntasNormales = preguntasJuego;
-      
-      // Calcular mitad (50%)
-      const mitad = Math.floor(10 / 2); // 5 preguntas
-      
-      // Mezclar 50% IA + 50% normales
-      preguntasJuego = [
-        ...shuffle(preguntasIATema).slice(0, mitad),      // 5 IA
-        ...shuffle(preguntasNormales).slice(0, mitad)     // 5 normales
-      ];
-      
-      // v67.24: Mezclar todo junto para que no salgan agrupadas
-      preguntasJuego = shuffle(preguntasJuego);
-      
-      // Si no hay suficientes IA, rellenar con normales
-      if (preguntasJuego.length < 10) {
-        const faltantes = 10 - preguntasJuego.length;
-        const extras = shuffle(preguntasNormales).slice(0, faltantes);
-        preguntasJuego.push(...extras);
+    const seleccion = [];
+    const elegidas = new Set();
+    const agregar = p => {
+      if (p && !elegidas.has(p.id) && seleccion.length < 10) {
+        elegidas.add(p.id);
+        seleccion.push(p);
       }
-      
-      console.log(`✅ Test final: ${preguntasJuego.filter(p => p.origen === 'ia').length} IA + ${preguntasJuego.filter(p => p.origen !== 'ia').length} normales`);
+    };
+    const pendientes = RepasoEspaciado.dueQuestions(estado, todas)
+      .sort((a, b) => (estado.srs[a.id]?.dueDate || '').localeCompare(estado.srs[b.id]?.dueDate || ''));
+    if ((modo === 'carrera' && !firstOfficialRun) || modo === 'repaso_espaciado') pendientes.forEach(agregar);
+
+    if (modo === 'plan_fallos') failsGlobal.map(id => porId.get(id)).forEach(agregar);
+    if (modo === 'practica_error') window.GM_ESTUDIO_PERSONAL?.relatedQuestions(bid, idx, limit?.cause, limit?.questionId).forEach(agregar);
+    if (modo === 'plan_nuevo') asig.data.filter(p => !estado.srs[p.id] && !estado.dom.includes(p.id)).forEach(agregar);
+
+    if (modo === 'carrera') {
+      if (!firstOfficialRun) failsGlobal.map(id => porId.get(id)).forEach(agregar);
+      while (seleccion.length < 10 && estado.master_index < asig.data.length) {
+        const p = asig.data[estado.master_index++];
+        if (firstOfficialRun || !estado.srs[p.id]) {
+          agregar(p);
+          if (!estado.active.includes(p.id)) estado.active.push(p.id);
+        }
+      }
+      const ia = firstOfficialRun ? [] : todas.filter(p => p.origen === 'ia');
+      const iaFaltantes = Math.max(0, Math.min(5, ia.length) - seleccion.filter(p => p.origen === 'ia').length);
+      shuffle(ia.filter(p => !estado.srs[p.id]?.mastered && !elegidas.has(p.id))).slice(0, iaFaltantes).forEach(agregar);
+      if (!firstOfficialRun) shuffle(todas.filter(p => !estado.srs[p.id]?.mastered)).forEach(agregar);
+      if (!firstOfficialRun) shuffle(todas).forEach(agregar);
     }
+    saveDatabase(db);
+    preguntasJuego = seleccion;
   }
   else if (modo === "global") {
     CONFIGURACION_CURSO.forEach(b => b.asignaturas.forEach(a => { if (a.data) preguntasJuego.push(...a.data); }));
@@ -402,11 +433,16 @@ function jugar(modo, idx, bid, limit) {
     preguntasJuego = shuffle(preguntasJuego);
   }
 
-  if (preguntasJuego.length === 0) { alert("No hay preguntas disponibles."); return; }
+  if (preguntasJuego.length === 0) {
+    showToast('info', modo === 'repaso_espaciado' ? 'Repasos al día' : 'Sin preguntas',
+      modo === 'repaso_espaciado' ? 'Este tema no tiene preguntas pendientes hoy.' : 'No hay preguntas disponibles.');
+    return;
+  }
   
   preguntasJuego = preguntasJuego.map(p => ({ ...p, opciones: shuffle([...p.opciones]) }));
   
   respuestasUsuario = new Array(preguntasJuego.length).fill(null);
+  confianzaUsuario = new Array(preguntasJuego.length).fill(null);
 
   if (modo === "global" || modo === "personalizado") iniciarReloj(preguntasJuego.length); else detenerReloj();
   mostrarPantalla("pantalla-test"); renderPregunta();
@@ -427,13 +463,14 @@ function renderPregunta() {
 
   if (modoActual === "global" || modoActual === "personalizado") relojHtml = `<div id="reloj-flotante" style="background:var(--text);color:#fff;padding:5px 12px;border-radius:20px;font-weight:bold;">⏱️ --:--</div>`;
 
-  if (modoActual === "carrera" && asignaturaActualObj) {
+  if (esModoEstudio() && asignaturaActualObj) {
     const bloquePadre = CONFIGURACION_CURSO.find(b => b.bloque === lastContext.bid);
-    titulo = bloquePadre ? bloquePadre.titulo_boton : "Tema"; subtitulo = asignaturaActualObj.nombre;
-    const db = JSON.parse(localStorage.getItem("mastertest_db"));
+    titulo = modoActual === 'repaso_espaciado' ? 'Repaso de hoy' : modoActual === 'practica_error' ? 'Práctica del cuaderno' : (bloquePadre ? bloquePadre.titulo_boton : 'Tema');
+    subtitulo = asignaturaActualObj.titulo || asignaturaActualObj.nombre;
+    const db = loadDatabase();
     const estado = db[asignaturaActualObj.nombre];
-    if (estado.dom.includes(p.id)) badge = `<span class="badge badge-repaso">🟣 REPASO</span>`;
-    else if (asignaturaActualObj.data.slice(0,10).some(x=>x.id===p.id)) badge = `<span class="badge badge-oficial">🔵 OFICIAL</span>`;
+    if (modoActual === 'repaso_espaciado' || RepasoEspaciado.isDue(estado.srs?.[p.id])) badge = `<span class="badge badge-repaso">REPASO</span>`;
+    else if (asignaturaActualObj.data.slice(0,10).some(x=>x.id===p.id)) badge = `<span class="badge badge-oficial">PRÁCTICA</span>`;
     else badge = `<span class="badge badge-nuevo">🟠 NUEVA</span>`;
     
     // v67.24: Badge GENERADA para preguntas IA (prioridad sobre otros)
@@ -441,7 +478,10 @@ function renderPregunta() {
       badge = `<span class="badge badge-generada">🟣 GENERADA</span>`;
     }
     
-    const totalPreg = asignaturaActualObj.data.length; const numDominadas = estado.dom.length; const porcentaje = totalPreg > 0 ? (numDominadas / totalPreg) * 100 : 0;
+    const totalPreg = asignaturaActualObj.data.length;
+    const idsBase = new Set(asignaturaActualObj.data.map(q => q.id));
+    const numDominadas = estado.dom.filter(id => idsBase.has(id)).length;
+    const porcentaje = totalPreg > 0 ? (numDominadas / totalPreg) * 100 : 0;
     
     const claseCompleta = Math.round(porcentaje) >= 100 ? "full" : "";
     barraProgresoHtml = `<div style="margin-bottom:20px;"><div style="display:flex;justify-content:space-between;font-size:0.8rem;color:var(--text-light);margin-bottom:4px;font-weight:600;"><span>Progreso del Tema</span><span>${Math.round(porcentaje)}%</span></div><div class="barra-fondo" style="height:6px;margin-top:0;"><div class="barra-relleno ${claseCompleta}" style="width:${porcentaje}%"></div></div></div>`;
@@ -460,6 +500,18 @@ function renderPregunta() {
   const favs = JSON.parse(localStorage.getItem("mastertest_favs")) || [];
   const esFavorito = favs.includes(p.id);
   const btnFav = `<button id="btn-fav-${indice}" style="background:none;border:none;font-size:1.5rem;cursor:pointer;padding:0;margin-left:10px;" title="Marcar como favorito">${esFavorito ? '⭐' : '☆'}</button>`;
+  const answerIndex = respuestasUsuario[indice];
+  const needsConfidence = esModoEstudio() &&
+    answerIndex !== null && confianzaUsuario[indice] === null && esRespuestaCorrecta(p, p.opciones[answerIndex]);
+  const confidenceHtml = needsConfidence ? `
+    <div class="repaso-confianza" role="group" aria-label="Seguridad de la respuesta">
+      <p>¿Cómo llegaste a esta respuesta? <small>(opcional; solo 🧠 «Lo sabía» suma para dominar)</small></p>
+      <div class="repaso-confianza-opciones">
+        <button type="button" class="confianza-sabia" onclick="registrarConfianza('sabia')" aria-label="Lo sabía" title="Lo sabía"><span aria-hidden="true">🧠</span></button>
+        <button type="button" class="confianza-duda" onclick="registrarConfianza('duda')" aria-label="Tenía dudas" title="Tenía dudas"><span aria-hidden="true">🤔</span></button>
+        <button type="button" class="confianza-descarte" onclick="registrarConfianza('descarte')" aria-label="Por descarte" title="Por descarte"><span aria-hidden="true">✂️</span></button>
+      </div>
+    </div>` : '';
 
   let rachaHtml = "";
   if (rachaActual >= 2) {
@@ -485,6 +537,7 @@ function renderPregunta() {
     <div id="opciones-grid">
       ${p.opciones.map((op, i) => renderOpcionHtml(p, op, i)).join("")}
     </div>
+    ${confidenceHtml}
     <div class="botones-navegacion">
       <button class="btn-outline" onclick="anterior()" ${indice===0?'disabled':''}>⬅ Atrás</button>
       <button class="btn-outline" style="border-color:var(--danger);color:var(--danger);" onclick="salir()">🏁 Salir</button>
@@ -570,6 +623,7 @@ function clickOpcion(i) {
   }
 
   respuestasUsuario[indice] = i;
+  if (!esCorrecta && esModoEstudio()) confianzaUsuario[indice] = 'fallo';
   renderPregunta();
   
   // AGREGAR ANIMACIONES v67.24
@@ -582,68 +636,78 @@ function clickOpcion(i) {
     }
   }, 50);
   
-  setTimeout(() => { if (indice < preguntasJuego.length - 1) { indice++; renderPregunta(); } else finalizar(); }, 800);
+  if (esCorrecta && esModoEstudio()) return;
+  const answeredIndex = indice;
+  setTimeout(() => {
+    if (indice !== answeredIndex) return;
+    if (indice < preguntasJuego.length - 1) { indice++; renderPregunta(); } else finalizar();
+  }, 800);
+}
+
+function registrarConfianza(value) {
+  if (!['sabia', 'duda', 'descarte'].includes(value) || respuestasUsuario[indice] === null || confianzaUsuario[indice] !== null) return;
+  confianzaUsuario[indice] = value;
+  if (indice < preguntasJuego.length - 1) { indice++; renderPregunta(); }
+  else finalizar();
 }
 
 function finalizar() {
   detenerReloj(); 
-  let aciertos = 0; let html = "";
-  let db = JSON.parse(localStorage.getItem("mastertest_db")) || {};
-  let fails = JSON.parse(localStorage.getItem("mastertest_fails")) || [];
+  let aciertos = 0; let html = ""; let aciertosSinValorar = 0;
+  const db = loadDatabase();
+  let fails = loadFailures();
+  const esEstudio = esModoEstudio() && asignaturaActualObj;
+  const estado = esEstudio ? RepasoEspaciado.ensureState(db[asignaturaActualObj.nombre]) : null;
+  const hoy = RepasoEspaciado.dayKey();
+  const records = {};
+  let dominadasIA = {};
+  try { dominadasIA = JSON.parse(localStorage.getItem('mastertest_ia_dominadas')) || {}; } catch (_) { dominadasIA = {}; }
 
   preguntasJuego.forEach((p, i) => {
     const respIdx = respuestasUsuario[i];
     const respTexto = respIdx !== null ? p.opciones[respIdx] : "---";
     const esCorrecta = esRespuestaCorrecta(p, respTexto);
 
-    if (esCorrecta) { 
+    if (esCorrecta) {
         aciertos++; 
-        // Si aciertas, se borra del purgatorio (sea cual sea el modo)
+        if (esEstudio && confianzaUsuario[i] === null) aciertosSinValorar++;
         fails = fails.filter(id => String(id) !== String(p.id)); 
-    } else { 
-        // 🔥 LÓGICA ESTRICTA: SOLO "carrera" (Test Normales) AÑADE FALLOS 🔥
-        if (modoActual === "carrera") {
+    } else if (respIdx !== null && esEstudio) {
             if (!fails.some(id => String(id) === String(p.id))) fails.push(p.id); 
-        }
+            window.GM_ESTUDIO_PERSONAL?.recordError(p, respTexto, lastContext?.bid, lastContext?.idx);
     }
 
-    if (modoActual === "carrera" && asignaturaActualObj) {
-      const estado = db[asignaturaActualObj.nombre];
-      if (esCorrecta) {
-        estado.stats[p.id] = (estado.stats[p.id] || 0) + 1;
-        const umbralNecesario = modoTurbo ? 1 : 3;
-        if (estado.stats[p.id] >= umbralNecesario && !estado.dom.includes(p.id)) estado.dom.push(p.id);
-        
-        // v67.24: Guardar dominadas IA por separado
-        if (p.origen === 'ia' && estado.stats[p.id] >= umbralNecesario) {
-          let dominadasIA = JSON.parse(localStorage.getItem("mastertest_ia_dominadas")) || {};
-          if (!dominadasIA[asignaturaActualObj.nombre]) dominadasIA[asignaturaActualObj.nombre] = [];
-          if (!dominadasIA[asignaturaActualObj.nombre].includes(p.id)) {
-            dominadasIA[asignaturaActualObj.nombre].push(p.id);
-            localStorage.setItem("mastertest_ia_dominadas", JSON.stringify(dominadasIA));
-          }
+    if (esEstudio && respIdx !== null) {
+      const confidence = esCorrecta ? (confianzaUsuario[i] || 'duda') : 'fallo';
+      const record = RepasoEspaciado.review(estado.srs[p.id], esCorrecta, confidence, hoy);
+      record.mastered = record.streak >= (modoTurbo ? 1 : 3);
+      estado.srs[p.id] = record;
+      estado.stats[p.id] = record.streak;
+      records[p.id] = record;
+      if (p.origen !== 'ia') {
+        if (record.mastered) {
+          if (!estado.dom.includes(p.id)) estado.dom.push(p.id);
+        } else {
+          estado.dom = estado.dom.filter(id => id !== p.id);
+          if (!estado.active.includes(p.id)) estado.active.push(p.id);
         }
-      } else {
-        estado.stats[p.id] = 0;
-        if (estado.dom.includes(p.id)) { 
-            estado.dom = estado.dom.filter(id => id !== p.id); 
-            if (!estado.active.includes(p.id)) estado.active.push(p.id); 
-        }
-        
-        // v67.24: Quitar de dominadas IA si falla
-        if (p.origen === 'ia') {
-          let dominadasIA = JSON.parse(localStorage.getItem("mastertest_ia_dominadas")) || {};
-          if (dominadasIA[asignaturaActualObj.nombre]) {
-            dominadasIA[asignaturaActualObj.nombre] = dominadasIA[asignaturaActualObj.nombre].filter(id => id !== p.id);
-            localStorage.setItem("mastertest_ia_dominadas", JSON.stringify(dominadasIA));
-          }
-        }
+      }
+      if (p.origen === 'ia') {
+        const tema = asignaturaActualObj.nombre;
+        if (!dominadasIA[tema]) dominadasIA[tema] = [];
+        dominadasIA[tema] = dominadasIA[tema].filter(id => id !== p.id);
+        if (record.mastered) dominadasIA[tema].push(p.id);
       }
     }
   });
 
   localStorage.setItem("mastertest_fails", JSON.stringify(fails));
-  if (modoActual === "carrera") localStorage.setItem("mastertest_db", JSON.stringify(db));
+  if (esEstudio) {
+    saveDatabase(db);
+    localStorage.setItem('mastertest_ia_dominadas', JSON.stringify(dominadasIA));
+  }
+  const sesionPlanCompletada = window.PlanDiario?.completeTest(modoActual, lastContext?.bid, lastContext?.idx,
+    respuestasUsuario.filter(answer => answer !== null).length, preguntasJuego.length);
 
   // Verificar logros después de finalizar
   verificarLogros();
@@ -687,6 +751,9 @@ function finalizar() {
         const feedback = esCorrecta 
            ? `<div style="color:var(--success);">✅ <b>${respTexto}</b></div>`
            : `<div style="color:var(--danger);">❌ <b>${respTexto}</b></div><div style="color:var(--success); margin-top:5px;">💡 Era: <b>${p.correctaTexto}</b></div>`;
+        const record = records[p.id];
+        const confianza = { sabia: 'Lo sabía', duda: 'Tenía dudas', descarte: 'Por descarte', fallo: 'Falló' };
+        const repasoHTML = record ? `<div class="repaso-resultado">${confianza[record.confidence]} · Próximo repaso: ${new Date(`${record.dueDate}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${record.mastered ? ' · Dominada' : ''}</div>` : '';
 
         // Panel de explicación mejorada
         let explicacionHTML = "";
@@ -720,20 +787,23 @@ function finalizar() {
             </div>`;
         }
 
-        // Botón de estudio profundo
         const btnEstudioProfundo = `
-          <button class="btn-outline" onclick="generarExplicacionProfunda('${p.texto.replace(/'/g, "\\'")}', '${p.tema}', '${p.correctaTexto.replace(/'/g, "\\'")}', '${(p.explicacion || '').replace(/'/g, "\\'")}');" style="width:100%; margin-top:10px; background:linear-gradient(135deg, #f59e0b 0%, #f97316 100%); color:white; border:none; font-weight:600; padding:12px;">
-            📚 Estudiar a fondo
+          <button class="btn-outline" onclick="abrirAyudaResultado(${i})" style="width:100%; margin-top:10px;">
+            ${esCorrecta ? 'Consultar al tutor' : 'Explícame mi error'}
           </button>
         `;
+        const causeHtml = !esCorrecta && respIdx !== null && lastContext?.bid != null && lastContext?.idx != null
+          ? (window.GM_ESTUDIO_PERSONAL?.causePicker(p.id, lastContext.bid, lastContext.idx) || '') : '';
 
         html += `
           <div style="margin-bottom:15px;padding:15px;border-left:5px solid ${color};background:var(--bg); border-radius:10px;">
             <div style="font-weight:bold; margin-bottom:10px;">${i+1}. ${p.texto}</div>
             ${feedback}
+            ${repasoHTML}
             ${explicacionHTML}
             ${conceptosHTML}
             ${trucoHTML}
+            ${causeHtml}
             ${btnEstudioProfundo}
           </div>`;
       });
@@ -741,14 +811,31 @@ function finalizar() {
 
   document.getElementById("pantalla-resultados").innerHTML = `
     <div style="text-align:center;padding:30px;"><h2>Resultado</h2><div style="font-size:4rem;color:var(--primary);">${((aciertos/preguntasJuego.length)*10).toFixed(1)}</div><p>${aciertos}/${preguntasJuego.length}</p></div>
+    ${aciertosSinValorar ? `<p class="repaso-aviso">${aciertosSinValorar} ${aciertosSinValorar === 1 ? 'acierto quedó' : 'aciertos quedaron'} sin valorar y no ${aciertosSinValorar === 1 ? 'cuenta' : 'cuentan'} como dominado. En el próximo repaso pulsa 🧠 «Lo sabía» si conocías la respuesta.</p>` : ''}
     ${botonSalidaRapida}
     ${html}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;"><button class="btn-outline" onclick="volverAlMenu()">🏠 Menú</button><button class="btn-orange" onclick="repetirTest()">🔁 Repetir</button></div>
+    ${sesionPlanCompletada ? '<button class="btn-outline" style="width:100%;margin-top:10px" onclick="abrirPlanDiario()">Volver al plan diario</button>' : ''}
   `;
+  window.GM_ESTUDIO_PERSONAL?.bindCauses(document.getElementById('pantalla-resultados'));
   mostrarPantalla("pantalla-resultados");
 }
 
 function salir() { const haContestado = respuestasUsuario.some(r => r !== null); if (!haContestado) volverAlMenu(); else if (confirm("¿Terminar?")) finalizar(); }
+
+function abrirAyudaResultado(i, academia = false) {
+  const questions = academia ? academiaPreguntasJuego : preguntasJuego;
+  const answers = academia ? academiaRespuestas : respuestasUsuario;
+  const question = questions[i];
+  if (!question) return;
+  const topicWithPdf = CONFIGURACION_CURSO.some(block => block.asignaturas.some((topic, idx) =>
+    PDF_T3_URLS[block.bloque]?.[idx] && topic.data.some(p => p.id === question.id)));
+  if (topicWithPdf) {
+    abrirTutorError(i, academia);
+  } else {
+    generarExplicacionProfunda(question.texto, question.tema || '', question.correctaTexto, question.explicacion || '');
+  }
+}
 
 function verEstadisticas() { 
   let totalP=0; let totalD=0; 
@@ -764,7 +851,7 @@ function verEstadisticas() {
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
       <h1 style="margin:0;">📊 Stats</h1>
       <div style="background:#10b981; color:white; padding:8px 16px; border-radius:20px; font-weight:900; font-size:0.9rem; box-shadow:0 2px 8px rgba(16,185,129,0.3);">
-        v67.24
+        v90.58
       </div>
     </div>
     <div class="stats-grid">
@@ -789,6 +876,11 @@ function verEstadisticas() {
       <button class="btn-outline" onclick="descargarProgreso()">⬇️ Backup</button>
       <button class="btn-upload" onclick="document.getElementById('input-carga').click()">⬆️ Cargar</button>
       <input type="file" id="input-carga" style="display:none" onchange="cargarProgreso(this)">
+    </div>
+    <div style="margin-top:28px; padding:16px; border:1px solid #f3b7b7; border-radius:12px; background:#fff7f7;">
+      <strong style="color:#991b1b;">Borrar datos de este dispositivo</strong>
+      <p style="margin:8px 0 14px; color:#6b3333;">Elimina el progreso, los errores, las anotaciones y las preferencias guardadas aquí. Descarga antes un backup si quieres conservarlos.</p>
+      <button class="btn-outline" type="button" onclick="borrarDatosGlobales()" style="border-color:#dc2626; color:#991b1b;">🗑️ Borrar todos los datos</button>
     </div>
     <button class="btn-outline" onclick="volverAlMenu()" style="width:100%;margin-top:20px;">⬅ Volver</button>
   `;
@@ -901,22 +993,20 @@ function iniciarTestSemestralMaquinas(n) {
 }
 function volverAlMenu() { 
   detenerReloj(); 
-  
-  // Guardar contexto solo si tiene un bloque válido
-  if (lastContext && lastContext.bid) {
-    localStorage.setItem("mastertest_lastcontext", JSON.stringify(lastContext));
-  } else {
-    // Si no hay bloque válido, limpiar cualquier contexto guardado
-    localStorage.removeItem("mastertest_lastcontext");
-  }
-  
   mostrarPantalla("pantalla-inicio"); 
   location.reload(); 
 }
 function mostrarPantalla(id) { document.querySelectorAll(".card").forEach(c => c.classList.remove("active")); document.getElementById(id).classList.add("active"); window.scrollTo(0,0); }
-function borrarDatosGlobales() { if (confirm("¿Borrar todo?")) { localStorage.clear(); location.reload(); } }
+function borrarDatosGlobales() {
+  const respuesta = prompt('Se borrarán todos los datos guardados en este dispositivo. Escribe BORRAR para confirmar:');
+  if (respuesta?.trim() !== 'BORRAR') return;
+  localStorage.clear();
+  location.reload();
+}
 function anterior() { if (indice > 0) { indice--; renderPregunta(); } }
-function siguiente() { if (indice < preguntasJuego.length - 1) { indice++; renderPregunta(); } else finalizar(); }
+function siguiente() {
+  if (indice < preguntasJuego.length - 1) { indice++; renderPregunta(); } else finalizar();
+}
 function repetirTest() { if(lastContext) jugar(lastContext.modo, lastContext.idx, lastContext.bid, lastContext.limit); }
 
 /* =========================================================
@@ -1713,7 +1803,7 @@ function buscarActualizaciones() {
       }
     });
   } else {
-    alert("✅ Ya estás usando la última versión\n\nMasterTest BT v66");
+    alert("✅ Ya estás usando la última versión\n\nUniversae Grado Medio v90.58");
   }
 }
 
@@ -1854,8 +1944,47 @@ function guardarPreguntasIA() {
 
 // Obtener preguntas IA de un tema
 function obtenerPreguntasIATema(nombreTema) {
+  try { preguntasIAStorage = JSON.parse(localStorage.getItem('mastertest_ia_preguntas')) || []; } catch (_) { preguntasIAStorage = []; }
   return preguntasIAStorage.filter(p => p.tema === nombreTema);
 }
+
+function actualizarPreguntasIAStorageGM(bid = window.currentBid) {
+  try { preguntasIAStorage = JSON.parse(localStorage.getItem('mastertest_ia_preguntas')) || []; } catch (_) { preguntasIAStorage = []; }
+  if (bid && typeof filtrarBloque === 'function') filtrarBloque(bid, true);
+}
+window.actualizarPreguntasIAStorageGM = actualizarPreguntasIAStorageGM;
+window.addEventListener?.('storage', event => {
+  if (event.key === 'mastertest_ia_preguntas') actualizarPreguntasIAStorageGM();
+});
+
+function agregarPreguntaSubrayado({ bid, idx, page, fragment, texto, opciones, correctaTexto, explicacion }) {
+  const bloque = CONFIGURACION_CURSO.find(item => item.bloque === bid && item.trimestre === 'T3');
+  const asig = bloque?.asignaturas[idx];
+  if (!asig || !PDF_T3_URLS[bid]?.[idx] || !Number.isInteger(page) || page < 1 ||
+      typeof texto !== 'string' || !Array.isArray(opciones) || opciones.length !== 4 ||
+      !opciones.includes(correctaTexto)) return { ok: false, error: 'Pregunta o tema no válido.' };
+  const normalizar = value => String(value).trim().toLocaleLowerCase('es');
+  if (!texto.trim() || opciones.some(value => !String(value).trim()) ||
+      new Set(opciones.map(normalizar)).size !== 4) return { ok: false, error: 'Completa cuatro respuestas distintas.' };
+  let guardadas;
+  try { guardadas = JSON.parse(localStorage.getItem('mastertest_ia_preguntas')) || []; } catch { guardadas = []; }
+  if (!Array.isArray(guardadas)) guardadas = [];
+  if ([...asig.data, ...guardadas.filter(p => p.tema === asig.nombre)].some(p => normalizar(p.texto) === normalizar(texto)))
+    return { ok: false, error: 'Esa pregunta ya existe en este tema.' };
+  const shuffled = [...opciones].sort(() => Math.random() - 0.5);
+  const nueva = {
+    id: Date.now() * 100 + Math.floor(Math.random() * 100), tema: asig.nombre, texto: texto.trim(),
+    opciones: shuffled, correctaTexto: correctaTexto.trim(), explicacion: String(explicacion || '').trim(),
+    origen: 'ia', generada_ia: true, fecha_generacion: new Date().toISOString(),
+    fuentePdf: { bid, idx, pagina: page, fragmento: String(fragment || '').slice(0, 1800) }
+  };
+  guardadas.push(nueva);
+  preguntasIAStorage = guardadas;
+  guardarPreguntasIA();
+  window.actualizarPreguntasIAStorageGM?.(bid);
+  return { ok: true, pregunta: nueva };
+}
+window.agregarPreguntaSubrayado = agregarPreguntaSubrayado;
 
 // Generar preguntas con IA
 async function generarPreguntasIA(tema, cantidad = 10) {
@@ -2183,57 +2312,48 @@ function obtenerTodasLasPreguntasTema(nombreTema) {
 }
 
 // Estadísticas de IA
-function verEstadisticasIA() {
-  const totalIA = preguntasIAStorage.length;
-  const porTema = {};
-  
-  preguntasIAStorage.forEach(p => {
-    porTema[p.tema] = (porTema[p.tema] || 0) + 1;
+function verEstadisticasIA(nombreTema = null, soloSubrayado = false) {
+  try { preguntasIAStorage = JSON.parse(localStorage.getItem('mastertest_ia_preguntas')) || []; } catch (_) { preguntasIAStorage = []; }
+  const preguntas = preguntasIAStorage.filter(p => (!nombreTema || p.tema === nombreTema) &&
+    (!soloSubrayado || p.fuentePdf?.fragmento));
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  const host = document.getElementById('pantalla-estadisticas');
+  host.innerHTML = `<div class="header-flex gm-generated-head"><h1>${nombreTema ? 'Preguntas del subrayado' : 'Preguntas creadas'}</h1>
+    <button class="btn-outline" id="gm-generated-back">Volver</button></div>
+    ${nombreTema ? `<p>${escape(nombreTema)}</p>` : ''}
+    <p>${preguntas.length} ${preguntas.length === 1 ? 'pregunta guardada' : 'preguntas guardadas'} en este dispositivo</p>
+    ${preguntas.length ? `<label class="gm-generated-search">Buscar pregunta<input type="search" id="gm-generated-search"></label>
+      <div class="gm-generated-list">${preguntas.map((p, index) => `<details class="gm-generated-question">
+        <summary><span>${escape(p.tema || 'Tema')}</span><strong>${escape(p.texto || 'Pregunta sin enunciado')}</strong></summary>
+        <div class="gm-generated-answer"><b>Respuesta correcta</b><p>${escape(p.correctaTexto || '')}</p></div>
+        <div class="gm-generated-options"><b>Respuestas incorrectas</b><ol>${(Array.isArray(p.opciones) ? p.opciones.filter(option => option !== p.correctaTexto) : []).map(option => `<li>${escape(option)}</li>`).join('')}</ol></div>
+        ${p.explicacion ? `<p><b>Explicación</b><br>${escape(p.explicacion)}</p>` : ''}
+        ${p.fuentePdf?.fragmento ? `<div class="gm-generated-source"><b>Subrayado · página ${Number(p.fuentePdf.pagina) || 1}</b>
+          <blockquote>${escape(p.fuentePdf.fragmento)}</blockquote><button type="button" class="btn-outline" data-pdf-index="${index}">Abrir página del PDF</button></div>` : ''}
+      </details>`).join('')}</div>` : '<p>No hay preguntas guardadas en esta selección.</p>'}
+    ${!nombreTema && preguntas.length ? '<button type="button" class="btn-outline" id="gm-generated-clear">Eliminar todas las preguntas IA</button>' : ''}`;
+  host.querySelector('#gm-generated-back').onclick = () => nombreTema ? mostrarPantalla('pantalla-inicio') : verEstadisticas();
+  host.querySelector('#gm-generated-search')?.addEventListener('input', event => {
+    const query = event.target.value.toLocaleLowerCase('es');
+    host.querySelectorAll('.gm-generated-question').forEach(entry => {
+      entry.hidden = !entry.textContent.toLocaleLowerCase('es').includes(query);
+    });
   });
-
-  let listaHtml = '';
-  for (const tema in porTema) {
-    listaHtml += `
-      <div style="display:flex; justify-content:space-between; padding:12px; background:white; border-radius:8px; margin-bottom:8px;">
-        <span>${tema}</span>
-        <span style="font-weight:700; color:var(--primary);">${porTema[tema]} preguntas</span>
-      </div>
-    `;
-  }
-
-  document.getElementById("pantalla-estadisticas").innerHTML = `
-    <div class="header-flex" style="margin-bottom:20px;">
-      <h1>🤖 Preguntas Generadas por IA</h1>
-      <button class="btn-outline" onclick="verEstadisticas()">⬅ Volver</button>
-    </div>
-
-    <div style="background:var(--primary-light); padding:20px; border-radius:12px; border-left:4px solid var(--primary); margin-bottom:30px; text-align:center;">
-      <div style="font-size:3rem; font-weight:700; color:var(--primary); margin-bottom:10px;">${totalIA}</div>
-      <div style="font-size:1.1rem; font-weight:600;">Preguntas generadas con IA</div>
-      <div style="font-size:0.9rem; color:var(--text-light); margin-top:5px;">Integradas en tus temas</div>
-    </div>
-
-    ${totalIA > 0 ? `
-      <h3 style="margin-bottom:15px;">📊 Por tema:</h3>
-      ${listaHtml}
-
-      <div style="margin-top:30px; display:grid; gap:15px;">
-        <button class="btn-outline" onclick="if(confirm('¿Eliminar TODAS las preguntas IA?')) { preguntasIAStorage = []; guardarPreguntasIA(); verEstadisticasIA(); }" style="width:100%;">
-          🗑️ Eliminar todas las preguntas IA
-        </button>
-      </div>
-    ` : `
-      <div style="background:var(--bg); padding:30px; border-radius:12px; text-align:center;">
-        <div style="font-size:2rem; margin-bottom:15px;">🎯</div>
-        <h3 style="margin-bottom:10px;">Aún no has generado preguntas</h3>
-        <p style="color:var(--text-light);">Domina un tema al 100% y aparecerá el botón para generar preguntas nuevas con IA.</p>
-      </div>
-    `}
-
-    <button class="btn-outline" onclick="verEstadisticas()" style="width:100%; margin-top:20px;">⬅ Volver a Stats</button>
-  `;
-  
-  mostrarPantalla("pantalla-estadisticas");
+  host.querySelectorAll('[data-pdf-index]').forEach(button => button.onclick = () => {
+    const source = preguntas[Number(button.dataset.pdfIndex)]?.fuentePdf;
+    if (source?.bid && Number.isInteger(source.idx) && Number.isInteger(source.pagina))
+      abrirPdfTema(source.bid, source.idx, source.pagina);
+  });
+  const clear = host.querySelector('#gm-generated-clear');
+  if (clear) clear.onclick = () => {
+    if (!confirm('¿Eliminar TODAS las preguntas IA guardadas en este dispositivo?')) return;
+    preguntasIAStorage = [];
+    guardarPreguntasIA();
+    actualizarPreguntasIAStorageGM();
+    verEstadisticasIA();
+  };
+  mostrarPantalla('pantalla-estadisticas');
 }
 
 // Estadísticas de explicaciones
