@@ -1205,7 +1205,7 @@ function readStudyLocation() {
   try {
     const saved = JSON.parse(localStorage.getItem(STUDY_LOCATION_KEY) || "null");
     const block = CONFIGURACION_CURSO.find(item => item.bloque === saved?.bid);
-    if (!block) return null;
+    if (!block || block.trimestre === "T2") return null; // T2 oculto en la app
     const idx = Number.isInteger(saved.idx) && saved.idx >= 0 && saved.idx < block.asignaturas.length ? saved.idx : null;
     return { trim: block.trimestre, bid: block.bloque, idx };
   } catch { return null; }
@@ -1221,7 +1221,9 @@ function rememberStudyLocation(bid, idx) {
 window.rememberGMStudyLocation = rememberStudyLocation;
 
 // PASO 1: Generar botones de trimestres
-const trimestresUnicos = [...new Set(CONFIGURACION_CURSO.map(b => b.trimestre))];
+// T2 oculto: se mantienen los datos pero no se muestra en la app
+const TRIMESTRES_OCULTOS = ["T2"];
+const trimestresUnicos = [...new Set(CONFIGURACION_CURSO.map(b => b.trimestre))].filter(t => !TRIMESTRES_OCULTOS.includes(t));
 let trimestreActual = readStudyLocation()?.trim || (trimestresUnicos.includes("T3") ? "T3" : trimestresUnicos[0]);
 
 trimestresUnicos.forEach(trim => {
