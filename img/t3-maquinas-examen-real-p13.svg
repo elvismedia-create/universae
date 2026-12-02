@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 320" width="440" height="320" font-family="Georgia,serif" font-style="italic" fill="#1f4e9c" stroke="#1f4e9c" stroke-width="2.5">
+<rect width="440" height="320" fill="#fff" stroke="none"/>
+<path d="M60 45H375M60 300H375M212 45V80M212 80V132M212 132l-22 10 44 14-44 14 44 14-44 14 22 8V300M375 45V90M375 90V150" fill="none"/>
+<path d="M375 150c-30 0-30 14 0 14s30 14 0 14-30 14 0 14 30 14 0 14-30 14 0 14M375 236V300" fill="none"/>
+<circle cx="110" cy="45" r="5"/><circle cx="212" cy="45" r="5"/><circle cx="212" cy="300" r="5"/><circle cx="375" cy="90" r="5"/><circle cx="212" cy="95" r="5"/>
+<path d="M60 45l45 0M95 40l10 5-10 5M72 70v220M66 82l6-12 6 12M66 278l6 12 6-12" fill="none"/>
+<g stroke="none"><text x="70" y="35" font-size="16">I<tspan font-size="11" dy="4">0</tspan></text><text x="226" y="75" font-size="16">I<tspan font-size="11" dy="4">n</tspan></text><text x="390" y="75" font-size="16">I<tspan font-size="11" dy="4">g</tspan></text><text x="40" y="175" font-size="16">U<tspan font-size="11" dy="4">1</tspan></text><text x="245" y="215" font-size="18">Rn</text><text x="395" y="215" font-size="18">Xg</text></g>
+</svg>
